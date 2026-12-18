@@ -1,0 +1,20 @@
+[
+  {
+    "package": "com.example.reader",
+    "scope": "startup",
+    "when": "广告",
+    "text": "跳过"
+  },
+  {
+    "package": "com.example.reader",
+    "scope": "browsing",
+    "when": "限时推广",
+    "text": "不再显示"
+  },
+  {
+    "package": "com.example.game",
+    "scope": "browsing",
+    "when": "广告",
+    "id": "iv_close_ad"
+  }
+]

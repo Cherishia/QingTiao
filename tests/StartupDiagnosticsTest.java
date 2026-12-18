@@ -27,6 +27,13 @@ public final class StartupDiagnosticsTest {
         check(probe.count()==3&&probe.delay(2151)==849,"extra capture preserves later planned opportunity");
         probe.window(12,2200);probe.requested(2600);check(probe.count()==4,"second extra remains bounded");
         probe.window(14,32000);check(!probe.active(32000)&&probe.delay(32000)<0,"windows never restart deadline");
+        probe.reset(1000);
+        probe.requested(1000);probe.requested(1700);probe.requested(3000);probe.requested(6000);
+        check(probe.delay(9500)==2500,"the weak startup plan waits for the next ordinary slot");
+        probe.skipLabel(9500);
+        check(probe.delay(9500)==0,"a live skip label advances an available slot");
+        probe.requested(9500);probe.skipLabel(9700);
+        check(probe.count()==5&&probe.delay(10000)==13000,"repeated label events cannot expand the capture budget");
         DelayedAdWatch delayed=new DelayedAdWatch();
         check(DelayedAdWatch.active("com.jiaohua_browser",false),"verified JM can wait for user-selected route beyond startup");
         check(!DelayedAdWatch.active("other.app",false)&&!DelayedAdWatch.active("com.jiaohua_browser",true),"no generic late monitoring or repeated final close");
@@ -42,6 +49,19 @@ public final class StartupDiagnosticsTest {
         ReadingHistory restored=ReadingHistory.decode(history.encode());
         check(restored.entries().size()==2&&restored.entries().get(0).report.endsWith("重读"),"restart retains failures and Chinese text");
         check(restored.entries().get(1).pkg.equals("demo.pica"),"restart preserves order");
+        StringBuilder oldOverlayReports=new StringBuilder();
+        java.util.Base64.Encoder encoder=java.util.Base64.getEncoder();
+        String oldOverlay=encoder.encodeToString("旧版浮层记录".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for(String pkg:new String[]{"com.miui.screenshot","com.android.systemui","dev.local.qingtiao"}){
+            history.note(pkg,"画面处理失败");
+            oldOverlayReports.append(encoder.encodeToString(pkg.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .append(':').append(oldOverlay).append('\n');
+        }
+        check(history.entries().size()==2&&history.entries().get(0).pkg.equals("demo.jm"),
+            "diagnostic and system overlays cannot replace the latest monitored app");
+        ReadingHistory migrated=ReadingHistory.decode(oldOverlayReports+history.encode());
+        check(migrated.entries().size()==2&&migrated.entries().get(0).pkg.equals("demo.jm"),
+            "persisted overlay reports from older builds are filtered without dropping real reads");
         history.note("bad\npackage","malformed");check(history.entries().size()==2,"invalid package cannot corrupt history format");
         history.note("demo.empty","");check(history.entries().size()==2,"empty report ignored");
         for(int i=0;i<12;i++)history.note("demo.app"+i,"候选=0");
@@ -51,6 +71,27 @@ public final class StartupDiagnosticsTest {
         for(int i=0;i<8;i++)history.note("demo.app"+i,longText.toString());
         restored=ReadingHistory.decode(history.encode());
         check(restored.entries().size()==8&&restored.entries().get(0).report.length()==8000,"maximum-sized Chinese history round trips and stays bounded");
+        ReadingHistory seen=new ReadingHistory();
+        seen.window("com.picacomic.fregata",43,"test",1000);
+        seen.window("com.miui.screenshot",44,"test",2000);
+        seen.window("dev.local.qingtiao",45,"test",3000);
+        check(ReadingHistory.windowOnly(ReadingHistory.decode(seen.encode()).entries().get(0).report),"window survives a missing tree");
+        seen.note("com.picacomic.fregata","采样：12-16 01:38:00\n当前窗口ID=43\n结果：completed");
+        seen.window("com.picacomic.fregata",43,"test",4000);
+        check(seen.entries().size()==1&&seen.entries().get(0).report.endsWith("completed"),"same app window preserves detailed scan");
+        seen.window("demo.next",46,"test",5000);
+        check(seen.entries().size()==2&&seen.entries().get(1).pkg.equals("com.picacomic.fregata"),"quick switch retains earlier app");
+        check(!ReadingHistory.recordSignal("com.miui.personalassistant")&&ReadingHistory.recordSignal("tv.danmaku.bili"),"assistant notification needs root proof");
+        ReadingHistory.Entry open=seen.window("tv.danmaku.bili",6593,"test",6000);
+        check(seen.awaiting(open),"unread event may request a bounded scan");
+        seen.note("tv.danmaku.bili","采样：12-16 03:08:18\n应用：tv.danmaku.bili\n当前窗口ID=6593\n结果：面板已识别");
+        check(!seen.awaiting(open),"scan cancels retry");
+        seen.window("demo.other",7,"test",7000);
+        ReadingHistory.Entry back=seen.window("tv.danmaku.bili",6593,"test",8000);
+        check(ReadingHistory.windowOnly(back.report)&&back.report.contains("上次完整记录")&&back.report.endsWith("面板已识别"),"return retains previous scan separately");
+        check(seen.window("tv.danmaku.bili",6593,"test",8050)==null,"duplicate window coalesced");
+        seen.window("demo.new",8,"test",9000);
+        check(!seen.awaiting(back),"new owner cancels pending retry");
         System.out.println("PASS: "+checks+" startup and recording checks");
     }
 }

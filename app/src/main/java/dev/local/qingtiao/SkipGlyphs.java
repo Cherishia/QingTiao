@@ -2,7 +2,7 @@ package dev.local.qingtiao;
 
 import java.util.Arrays;
 
-/** Shared UI-only reference bank: standard WM, handwriting, and compact web skip text. */
+/** Shared UI-only reference bank: standard WM, handwriting, compact web, LXGW ZhenKai Slab GB and Mengshen Handwritten. */
 final class SkipGlyphs {
     private static final String[][] TEXT={
         {
@@ -71,16 +71,69 @@ final class SkipGlyphs {
             "3a414642384134435d6143313739404c564d3b353d4642393334393d424c575a55505157564c403a",
             "3433312e30463f3c3f3c303c403c352f2f33383a3b3c434949423935383b3b3c3c39363635333132",
         },
+        {
+            "00000000000000000000010204140f02000000000000000000000000000000000a392e0700000000",
+            "00020503030406050101224e337f8218000000000001141a0500000000000000169bb63001000000",
+            "0122665d5f6c775f170247cc839fcc2f00000000000a6fa445070000000000000b8cdf4a01000000",
+            "002fc7dfc8c3dbd23b0136d1969cce3003020000000554cec2480600000000000881e04e04020000",
+            "001ebab641349dcc39082eca989ecd32393e080000000c62d8bd36181b1f24293497e8835b3e0900",
+            "0017adac19129ac98a633ac899a1cb46a0b325000000001179c96283b5bcc1c7cee7fae7dfb02801",
+            "0013a5ce7175cacdadcf7ccd99a3d491d8991a00020c121939672f59aeb6a79d98c6ef9e6a511400",
+            "00109ceee4eacda260c3c9dd97a3f1da992a03000f6fa3b1c1c66713568839111382e25506030100",
+            "00075087add8521c105c9cdc92a3e987210200000b67b6c7f2e15f0b63d99b22087ce25402000000",
+            "0016513f8bd9693e12166ddd86a2db530a000000010c2784e08615011e98e483187be25502000000",
+            "002ebf9495f1dbc56d7ad5ee75a1f5c56618010000002dc4c23102000232bac6377ae35702000000",
+            "0024c2ab9be08cacd3dbdee561a0e9ccd98b1d0100012ebdda781801000745621c78e25802000000",
+            "0020bdae9ece4279b97eaccf45a0ce5796c0592803000842b6e1670600073c371377e25802000000",
+            "001ebab0a1cd35263b3bc3a728a1c92c1c42777509000222a3e66b06000a6bb584a0e45902000000",
+            "001cb6b5a8dd8a8f6b7bd86217a2c728010d8b8d12224292e9bb3d1108041e80d5f0eb5b03000000",
+            "1548c6ded8e8b6705dc2a31f11a1c9300723b08f3aacd8ebf4dfba9c7d6047437ac5c14006040301",
+            "4bc4eee1b06a2d37a5b43b030c8ee49e7d9adf7d308f8f787b93b2ccdadfdbcec1c2b38470685719",
+            "1d74864f1e082b97a13d06000345b7d7dad7b33d06100c07070d1b2f486483a0b8cbd8dfe3e3b82d",
+            "01090a030003375d240400000007243b433d24060000000000000000010409111d2d3e4f5e66450b",
+            "00000000000005050100000000000001010100000000000000000000000000000000010203040200",
+        },
+        {
+            "00000101010101000000000707010100000000000000000127571a00000000000000010000000000",
+            "01163b4346493f13000008556017321901000000000d271405040100000000000220290500000000",
+            "045dd2d8d6dbd04d0200119eb34cb664050000000240b49849110100000000000a7b9f1b00000000",
+            "0469e3946694e161030011a1b85bd77e07000000012385cbcf680900000000000b8dc82c01000000",
+            "035edc5e0f55d9651716129eba5cd67b0e281f0200020f3d845d090719262d313c9fdb6f46170100",
+            "0251e0aa81aae46e7494389ebc5dd47c4ab37209000000020b09033fa6c2cacdd0e7f8dfc1450200",
+            "0135b9d5ece6b94a66d28da5bd5dd392acc3410300020303030303348a938a827cb0e4854e180100",
+            "00092b4cc7ac2e0a14636ca1be5dd28f845409000a416061615d31071b4f310b0c73d34003000000",
+            "0000001cb6a1170602071898be5cd18a562602001da1d7dae9e6780926b0a52c0871d23d01000000",
+            "00000018b0cf876b1d0e4bc3be58d0a3ba97290309374d72ddca3d020c67d2901973d23d01000000",
+            "000c2520aaedd0b05277d0f4bb52ce886fcda02b0201076cd7660a000012708d1f75d23c01000000",
+            "023ea84ea4c1453a96d5b0d1b049cd811760bb6306000d92cc33010000010e180a77d23c01000000",
+            "024dd56a9eb91e0f5e5f3ab9a03dc9880a0b322102000879de6f0b000000010b147ad23b01000000",
+            "0146d57299c74b3a1c052ec98b2ec0960e00010100000134c9c329000000075b8aa3d43b01000000",
+            "0141d59fb8eed2c049054fd86d1ba8b41e06100500031149cbcc2f010000055cd3edd93a01000000",
+            "157ae7e9dcc3945e1b138ed4430976d65c3f892c043b94d3f7d16b3e220e051265c8c73301010000",
+            "34b4b7834f270f040a5cd397160132bec9b0da4a0863c5cdd1d7dbd5bd9568463d60764039380d00",
+            "0f32200a0200000131beb8350200084fb7e0d14102142c2b2e3d5d8bbbd9e1dad0cccccccfab2901",
+            "000100000000000126753e0600000007264d4a13000000000001030c2142647e8c8e898374480d00",
+            "00000000000000000309030000000000000202000000000000000000000104080b0c0a0906020000",
+        },
     };
-    static final int STYLES=3;
+    static final int STYLES=TEXT.length;
+    private static final int FIRST_THEME=3;
     static long patchKey(int x,int y,int w,int h){return ((long)x<<48)|((long)y<<32)|((long)w<<16)|h;}
     private static final float[][] COARSE=new float[STYLES][],FINE=new float[STYLES][];
     private static final long[][] INK=new long[STYLES][20],NEAR=new long[STYLES][20];
     private static final int[][] COUNT=new int[STYLES][2];
+    private static final double[][] SUM=new double[STYLES][2],VARIANCE=new double[STYLES][2];
     static {
-        int[] threshold={180,100,130};
+        int[] threshold={180,100,130,90,90};
         for(int style=0;style<STYLES;style++) {
             COARSE[style]=reference(style,20,10);FINE[style]=reference(style,40,20);
+            for(int i=0;i<200;i++){
+                int part=i%20/10;
+                double t=COARSE[style][i];
+                SUM[style][part]+=t;
+                VARIANCE[style][part]+=t*t;
+            }
+            for(int part=0;part<2;part++)VARIANCE[style][part]-=SUM[style][part]*SUM[style][part]/100;
             for(int y=0;y<20;y++)for(int x=0;x<40;x++)if(FINE[style][y*40+x]>=threshold[style]){INK[style][y]|=1L<<x;COUNT[style][x/20]++;}
             for(int y=0;y<20;y++)for(int part=0;part<2;part++) {
                 long mask=((1L<<20)-1)<<(part*20),row=INK[style][y]&mask;
@@ -93,29 +146,63 @@ final class SkipGlyphs {
         float[] values=new float[w*h];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
             int sum=0;for(int dy=0;dy<20/h;dy++)for(int dx=0;dx<40/w;dx++) {
-                int sx=x*(40/w)+dx,sy=y*(20/h)+dy;sum+=Integer.parseInt(TEXT[style][sy].substring(sx*2,sx*2+2),16);
+                int sx=x*(40/w)+dx,sy=y*(20/h)+dy;
+                String row=TEXT[style][sy];
+                sum+=16*Character.digit(row.charAt(sx*2),16)+Character.digit(row.charAt(sx*2+1),16);
             }
             values[y*w+x]=sum/(float)((40/w)*(20/h));
         }
         return values;
     }
     static double gray(int[] p,int w,int x,int y,int tw,int th,int style){return SplashVisual.score(p,w,x,y,tw,th,FINE[style],40,20);}
-    private static double colorCoarse(int[] pixels,int width,int x,int y,int tw,int th,int style) {
-        double worst=1;
-        for(int part=0;part<2;part++) {
-            double a=0,b=0,aa=0,bb=0,ab=0;int count=100;
-            for(int sy=0;sy<10;sy++)for(int sx=part*10;sx<(part+1)*10;sx++) {
-                int color=pixels[(y+(2*sy+1)*th/20)*width+x+(2*sx+1)*tw/40];
-                int r=color>>16&255,g=color>>8&255,blue=color&255,low=Math.min(r,Math.min(g,blue)),high=Math.max(r,Math.max(g,blue));
-                double v=Math.max(0,(3*low-high)/2),t=COARSE[style][sy*20+sx];a+=v;b+=t;aa+=v*v;bb+=t*t;ab+=v*t;
+    // Sample the two channels once per candidate, regardless of the number of fonts.
+    private static final class Patch {
+        final int[] gray=new int[200],white=new int[200];
+        final double[] sum=new double[2],variance=new double[2];
+
+        double match(int[] values){
+            for(int part=0;part<2;part++){
+                int a=0,aa=0;
+                for(int i=part*100;i<part*100+100;i++){
+                    int v=values[i];a+=v;aa+=v*v;
+                }
+                sum[part]=a;
+                variance[part]=aa-a*(double)a/100;
+                if(variance[part]<8500)return -1;
             }
-            double variance=aa-a*a/count,denominator=Math.sqrt(Math.max(0,variance*(bb-b*b/count)));
-            if(variance/count<85||denominator==0)return -1;worst=Math.min(worst,(ab-a*b/count)/denominator);
+            double best=-1;
+            for(int style=0;style<STYLES;style++){
+                double worst=1;
+                for(int part=0;part<2&&worst>best;part++){
+                    double dot=0;
+                    int i=part*100;
+                    for(int row=part*10;row<200;row+=20)
+                        for(int col=0;col<10;col++)dot+=values[i++]*COARSE[style][row+col];
+                    double den=Math.sqrt(variance[part]*VARIANCE[style][part]);
+                    worst=Math.min(worst,(dot-sum[part]*SUM[style][part]/100)/den);
+                }
+                best=Math.max(best,worst);
+            }
+            return best;
         }
-        return worst;
     }
-    static double coarse(int[] p,int w,int x,int y,int tw,int th) {
-        double best=-1;for(int style=0;style<STYLES;style++)best=Math.max(best,Math.max(SplashVisual.score(p,w,x,y,tw,th,COARSE[style],20,10),colorCoarse(p,w,x,y,tw,th,style)));return best;
+    private static final ThreadLocal<Patch> PATCH=ThreadLocal.withInitial(Patch::new);
+    static double coarse(int[] p,int w,int x,int y,int tw,int th){
+        Patch patch=PATCH.get();
+        boolean colored=false;
+        for(int sy=0;sy<10;sy++){
+            int row=(y+(2*sy+1)*th/20)*w+x;
+            for(int sx=0;sx<20;sx++){
+                int rgb=p[row+(2*sx+1)*tw/40];
+                int r=rgb>>16&255,g=rgb>>8&255,b=rgb&255;
+                int i=sy*10+sx%10+sx/10*100;
+                patch.gray[i]=(77*r+150*g+29*b)>>8;
+                patch.white[i]=Math.max(0,(3*Math.min(r,Math.min(g,b))-Math.max(r,Math.max(g,b)))/2);
+                colored|=patch.gray[i]!=patch.white[i];
+            }
+        }
+        double score=patch.match(patch.gray);
+        return colored?Math.max(score,patch.match(patch.white)):score;
     }
     static final class InkWork {int[] values=new int[800],chroma=new int[800],histogram=new int[256];long[] rows=new long[20];}
     private static int quantile(int[] hist,int rank){int count=0;for(int i=0;i<256;i++){count+=hist[i];if(count>=rank)return i;}return 255;}
@@ -156,8 +243,44 @@ final class SkipGlyphs {
         }
         return worst;
     }
+    // Small type loses thin strokes during screen scaling. Check the stroke distribution
+    // on the same 20x20 grid, after the full-size glyphs already resemble both letters.
+    private static double bodyScore(int[] p,int w,int x,int y,int tw,int th,float[] ref,int shift){
+        double worst=1;
+        for(int part=0;part<2;part++){
+            double a=0,aa=0,b=0,bb=0,ab=0;
+            for(int j=0;j<5;j++)for(int i=0;i<5;i++){
+                int firstX=part*20+i*4,firstY=j*4;
+                int v=0,t=0;
+                for(int sy=firstY;sy<firstY+4;sy++){
+                    int row=(y+Math.min(th-1,Math.max(0,((2*sy+1)*th+shift)/40)))*w+x;
+                    for(int sx=firstX;sx<firstX+4;sx++){
+                        int rgb=p[row+(2*sx+1)*tw/80];
+                        v+=((rgb>>16&255)*77+(rgb>>8&255)*150+(rgb&255)*29)>>8;
+                        t+=(int)ref[sy*40+sx];
+                    }
+                }
+                a+=v;aa+=v*v;b+=t;bb+=t*t;ab+=v*t;
+            }
+            double variance=aa-a*a/25;
+            if(variance<85*256*25)return -1;
+            worst=Math.min(worst,(ab-a*b/25)/Math.sqrt(variance*(bb-b*b/25)));
+        }
+        return worst;
+    }
     static double fine(int[] p,int w,int x,int y,int tw,int th,InkWork work) {
-        double best=-1;for(int style=0;style<STYLES;style++)best=Math.max(best,gray(p,w,x,y,tw,th,style));
+        double best=-1;
+        for(int style=0;style<STYLES;style++){
+            double score=gray(p,w,x,y,tw,th,style);
+            if(style>=FIRST_THEME&&score>=.70&&score<.90&&th<=26){
+                double body=bodyScore(p,w,x,y,tw,th,FINE[style],0);
+                // A half-pixel baseline shift matters at small sizes. Stay within the same box.
+                if(body<.90&&th<19)body=bodyScore(p,w,x,y,tw,th,FINE[style],-20);
+                if(body<.90&&th<19)body=bodyScore(p,w,x,y,tw,th,FINE[style],20);
+                if(body>=.90)score=body;
+            }
+            best=Math.max(best,score);
+        }
         if(best>=.84)return best;
         for(int style=0;style<STYLES;style++){double ink=ink(p,w,x,y,tw,th,style,work);if(ink>=.95)best=Math.max(best,ink);}return best;
     }

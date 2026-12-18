@@ -9,13 +9,58 @@ public final class BiliVisual {
         public final int x,y,size,adLabelX,adLabelY;
         public final String reason;
         public final boolean requiresPair;
+        final boolean partialPanel;
         Result(int x,int y,int size,String reason){this(x,y,size,reason,false);}
         Result(int x,int y,int size,String reason,boolean pair){this(x,y,size,reason,pair,-1,-1);}
         Result(int x,int y,int size,String reason,boolean pair,int adLabelX,int adLabelY){
+            this(x,y,size,reason,pair,adLabelX,adLabelY,false);
+        }
+        private Result(int x,int y,int size,String reason,boolean pair,int adLabelX,int adLabelY,boolean partialPanel){
             this.x=x;this.y=y;this.size=size;this.reason=reason;requiresPair=pair;
-            this.adLabelX=adLabelX;this.adLabelY=adLabelY;
+            this.adLabelX=adLabelX;this.adLabelY=adLabelY;this.partialPanel=partialPanel;
+        }
+        static Result partialPanel(String reason){
+            return new Result(0,0,0,reason,false,-1,-1,true);
+        }
+        Result withReason(String reason){
+            return new Result(x,y,size,reason,requiresPair,adLabelX,adLabelY,partialPanel);
         }
         public boolean found(){return size>0;}
+    }
+    enum Scene { NOTICE, DRAWN_PANEL, NATIVE_PANEL, NONE }
+    static final class Detection {
+        final Scene scene;
+        final Result result;
+        Detection(Scene scene,Result result){this.scene=scene;this.result=result;}
+    }
+
+    /** Search a captured Bili frame for independent ad evidence, even when its tree has a different ad scope. */
+    static Detection detectScene(int[] pixels,int w,int h,BiliPanel.Hint hint,boolean nativePanel,boolean drawnFirst){
+        return detectScene(pixels,w,h,hint,nativePanel,drawnFirst,null);
+    }
+    static Detection detectScene(int[] pixels,int w,int h,BiliPanel.Hint hint,boolean nativePanel,boolean drawnFirst,
+                                 BiliPauseNotice.Area area){
+        return detectScene(pixels,w,h,hint,nativePanel,drawnFirst,area,false);
+    }
+    static Detection detectScene(int[] pixels,int w,int h,BiliPanel.Hint hint,boolean nativePanel,boolean drawnFirst,
+                                 BiliPauseNotice.Area area,boolean pauseProbe){
+        // A proved modal can already be visible when an accessibility event reports the player page.
+        Result drawn=pauseProbe?RenderedAdPanel.detect(pixels,w,h):null;
+        if(drawn!=null&&drawn.found())return new Detection(Scene.DRAWN_PANEL,drawn);
+        Result notice=BiliPauseNotice.analyze(pixels,w,h,area,pauseProbe);
+        if(notice.found())return new Detection(Scene.NOTICE,notice);
+        Result nativeResult=null;
+        if(nativePanel&&!drawnFirst){
+            nativeResult=detect(pixels,w,h,hint);
+            if(nativeResult.found())return new Detection(Scene.NATIVE_PANEL,nativeResult);
+        }
+        if(drawn==null)drawn=RenderedAdPanel.detect(pixels,w,h);
+        if(drawn.found())return new Detection(Scene.DRAWN_PANEL,drawn);
+        if(nativeResult!=null&&hint!=null){
+            drawn=drawn.withReason(nativeResult.reason+"；独立广告面板复查："+drawn.reason);
+        }
+        if(pauseProbe)drawn=drawn.withReason(notice.reason+"；"+drawn.reason);
+        return new Detection(Scene.NONE,drawn);
     }
     private static final class Component {
         int left,top,right,bottom,count;

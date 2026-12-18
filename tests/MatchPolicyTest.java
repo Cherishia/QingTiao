@@ -38,6 +38,7 @@ public final class MatchPolicyTest {
         check(AdMatcher.candidates(explicitClose,1080,2400,true,false,false,"demo.app").isEmpty(),"plain close still requires advertisement context");
         explicitClose.get(1).text="關閉廣告";explicitClose.get(1).enabled=false;
         check(AdMatcher.candidates(explicitClose,1080,2400,true,false,false,"demo.app").isEmpty(),"disabled close-ad control not clicked");
+        webOverlayDismissal();
         check(!MatchPolicy.isAdEvidence("广告设置",""),"ad settings is not evidence");
         check(MatchPolicy.isAdEvidence("","x:id/tt_splash_ad_logo"),"ad SDK logo");
         check(!MatchPolicy.eligible("关闭","",false,true,850,60,1030,140,1080,2400),"custom rules also need evidence");
@@ -439,6 +440,42 @@ public final class MatchPolicyTest {
         System.out.println("PASS: "+checks+" matching checks");
     }
     // Exact label fields from the report; parent arrangement is test scaffolding, not a device dump.
+    private static void webOverlayDismissal(){
+        List<AdMatcher.Node> nodes=new ArrayList<>();
+        nodes.add(new AdMatcher.Node(-1,0,0,1200,2670,"",""));
+        AdMatcher.Node web=new AdMatcher.Node(0,0,180,1200,2670,"","");
+        web.className="android.webkit.WebView";web.scrollable=true;nodes.add(web);
+        nodes.add(new AdMatcher.Node(1,0,290,1200,2642,"","ad_position_box"));
+        AdMatcher.Node frame=new AdMatcher.Node(2,0,290,1200,2639,"","ad_iframe");nodes.add(frame);
+        AdMatcher.Node close=new AdMatcher.Node(3,1020,290,1194,398,"","dismiss-button");
+        close.desc="关闭广告";close.clickable=true;nodes.add(close);
+        for(int i=0;i<195;i++)nodes.add(new AdMatcher.Node(1,0,420,900,900,"维基页面内容",""));
+        check(AdMatcher.candidates(nodes,1200,2670,true,true,false,"wiki.fgo.app").equals(java.util.Collections.singletonList(4)),
+            "reported full-size web ad, exact control and scrollable page use native dismissal during startup");
+        close.parent=1;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"another.wiki").equals(java.util.Collections.singletonList(4)),
+            "a WebView exposing the close as a sibling can use the same scoped rule during browsing");
+        frame.parent=1;close.parent=3;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"another.wiki").equals(java.util.Collections.singletonList(4)),
+            "flattened sibling overlay containers in the same WebView still corroborate the button");
+        frame.parent=2;close.parent=1;
+        check(AdMatcher.candidates(nodes,1200,2670,false,false,false,"another.wiki").isEmpty(),"browsing switch still applies");
+        close.parent=0;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"same coordinates in an unrelated tree are insufficient");
+        close.parent=2;frame.visible=false;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"hidden iframe cannot authorize a web dismissal");
+        frame.visible=true;close.desc="关闭";
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"an ordinary dismiss control is not the ad button");
+        close.desc="关闭广告";close.clickable=false;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"nonclickable labels do not use the native web rule");
+        close.clickable=true;close.top=1200;close.bottom=1308;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"an unrelated control inside the ad body is not its top-right dismissal");
+        close.top=290;close.bottom=398;
+        AdMatcher.Node other=new AdMatcher.Node(2,1025,290,1190,392,"关闭广告","dismiss-button");other.clickable=true;nodes.add(other);
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"ambiguous controls cannot authorize a touch");
+        nodes.remove(other);nodes.get(1).password=true;
+        check(AdMatcher.candidates(nodes,1200,2670,false,true,false,"wiki.fgo.app").isEmpty(),"sensitive windows still stop native matching first");
+    }
     private static List<AdMatcher.Node> loggedJiakao() {
         List<AdMatcher.Node> list=new ArrayList<>();
         list.add(new AdMatcher.Node(-1,0,0,1200,2608,"",""));list.add(new AdMatcher.Node(0,0,0,1200,2608,"",""));

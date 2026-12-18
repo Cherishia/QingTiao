@@ -6,9 +6,9 @@ public final class StartupProbe {
     private static final long[] AGES={0,700,2000,5000,11000,22000};
     private long entered,last=-10000;
     private int count,window=-1,extra;
-    private boolean urgent,surfaceSeen,pullRegular,retryUsed;
+    private boolean urgent,surfaceSeen,labelSeen,pullRegular,retryUsed;
     private int retryWindow=-1;
-    public void reset(long now){entered=now;last=-10000;count=extra=0;window=retryWindow=-1;urgent=surfaceSeen=pullRegular=retryUsed=false;}
+    public void reset(long now){entered=now;last=-10000;count=extra=0;window=retryWindow=-1;urgent=surfaceSeen=labelSeen=pullRegular=retryUsed=false;}
     public void window(int id,long now) {
         if(id<0||!active(now))return;
         if(window!=id){retryWindow=-1;if(window>=0&&extra<2)urgent=true;}
@@ -23,6 +23,12 @@ public final class StartupProbe {
         surfaceSeen=true;
         if(extra<2)urgent=true;
         else if(count<regularLimit())pullRegular=true;
+    }
+    void skipLabel(long now){
+        if(!active(now)||labelSeen)return;
+        labelSeen=true;
+        if(count<regularLimit())pullRegular=true;
+        else if(extra<2)urgent=true;
     }
     private int regularLimit(){return AGES.length-(retryUsed?1:0);}
     private long ordinaryDelay(long now) {

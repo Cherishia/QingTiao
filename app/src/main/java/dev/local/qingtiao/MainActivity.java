@@ -119,6 +119,9 @@ public final class MainActivity extends Activity {
         return a;
     }
     private Dialog panel(String title,String subtitle,View body,LinearLayout footer) {
+        return panel(title,subtitle,body,footer,false);
+    }
+    private Dialog panel(String title,String subtitle,View body,LinearLayout footer,boolean fitContent) {
         Dialog dialog=new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
@@ -126,7 +129,7 @@ public final class MainActivity extends Activity {
         card.addView(text(title,19,INK,true));
         if(!subtitle.isEmpty()){gap(card,3);card.addView(text(subtitle,13,MUTED,false));}
         gap(card,12);
-        card.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        card.addView(body,fitContent?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(-1,0,1));
         gap(card,5);card.addView(footer);
         Window window=dialog.getWindow();
         if(window!=null)window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
@@ -135,7 +138,7 @@ public final class MainActivity extends Activity {
         dialog.setOnDismissListener(ignored->forgetPanel(dialog));
         if(window!=null){
             android.util.DisplayMetrics screen=getResources().getDisplayMetrics();
-            window.setLayout(Math.min(screen.widthPixels-dp(28),dp(540)),(int)(screen.heightPixels*.83));
+            window.setLayout(Math.min(screen.widthPixels-dp(28),dp(540)),fitContent?-2:(int)(screen.heightPixels*.83));
         }
         return dialog;
     }
@@ -201,6 +204,9 @@ public final class MainActivity extends Activity {
         LinearLayout counts=new LinearLayout(this);stats.addView(counts);
         todayActions=counter(counts,"今日动作");totalActions=counter(counts,"累计动作");redirectActions=counter(counts,"拦截跳转");
 
+        LinearLayout rules=card();
+        link(heading(rules,"广告规则"),"管理",()->editRules(null));
+        ruleSummary=text("",13,MUTED,false);rules.addView(ruleSummary);updateRuleSummary();
         LinearLayout filter=card();link(heading(filter,"不处理的应用"),"管理",this::chooseExcludedApps);
         excludedSummary=text("",13,MUTED,false);gap(filter,5);filter.addView(excludedSummary);
         excludedRows=new LinearLayout(this);excludedRows.setOrientation(1);filter.addView(excludedRows);
@@ -213,6 +219,115 @@ public final class MainActivity extends Activity {
         updateLink=link(footer,"检查更新",updates::check);updateLink.setTextSize(12);
         content.addView(footer);
         updateStatus();updateActivity();updateExclusions();
+    }
+    private static final int PICK_RULES=86;
+    private android.widget.EditText ruleEditor;
+    private TextView ruleSummary;
+    private void updateRuleSummary(){
+        try{
+            int count=AdRules.parse(prefs.getString(AdRules.KEY,"[]")).count;
+            ruleSummary.setText("内置开屏与浏览规则 · 自定义 "+count+" 条\n支持导入、编辑和复制轻跳 JSON");
+        }catch(IllegalArgumentException invalid){ruleSummary.setText("自定义规则格式错误，请编辑后保存");}
+    }
+    private boolean appendRules(android.widget.EditText editor,String json){
+        try{
+            String merged=AdRules.append(editor.getText().toString(),json);
+            editor.setText(merged);editor.setSelection(Math.max(0,merged.length()-1));
+            toast("已加入草稿，保存后生效");return true;
+        }catch(IllegalArgumentException e){toast(e.getMessage());return false;}
+    }
+    private android.widget.EditText ruleField(LinearLayout form,String label,String value){
+        form.addView(text(label,13,MUTED,false));
+        android.widget.EditText field=new android.widget.EditText(this);
+        field.setText(value);field.setTextSize(15);field.setTextColor(INK);field.setSingleLine(true);
+        field.setContentDescription(label);form.addView(field,new LinearLayout.LayoutParams(-1,-2));
+        return field;
+    }
+    private void addRule(android.widget.EditText editor,String pkg){
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(WHITE);
+        LinearLayout form=column();form.setPadding(dp(20),dp(10),dp(20),dp(10));scroll.addView(form);
+        android.widget.EditText owner=ruleField(form,"应用包名",pkg==null?"":pkg);
+        android.widget.EditText when=ruleField(form,"同一弹窗的广告标志或标题","广告");
+        android.widget.EditText target=ruleField(form,"按钮文字，例如「跳过」「不再顯示」","关闭");
+        android.widget.EditText id=ruleField(form,"控件 ID（选填）","");
+        android.widget.Spinner stage=new android.widget.Spinner(this);
+        stage.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
+            new String[]{"开屏和浏览","仅开屏","仅浏览"}){
+                @Override public View getView(int position,View recycled,ViewGroup parent){
+                    TextView row=(TextView)super.getView(position,recycled,parent);
+                    row.setTextColor(INK);return row;
+                }
+            });
+        form.addView(stage,new LinearLayout.LayoutParams(-1,dp(48)));
+        AlertDialog add=new AlertDialog.Builder(this).setTitle("添加广告规则").setView(scroll)
+            .setPositiveButton("加入草稿",null).setNegativeButton("取消",null).create();
+        add.show();
+        add.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String scope=new String[]{"both","startup","browsing"}[stage.getSelectedItemPosition()];
+            String draft=AdRules.form(owner.getText().toString(),scope,when.getText().toString(),
+                target.getText().toString(),id.getText().toString());
+            if(appendRules(editor,draft))add.dismiss();
+        });
+    }
+    private void editRules(String pkg){
+        LinearLayout body=column(),footer=column();
+        Dialog dialog=panel("广告规则","轻跳 JSON · 仅在本机生效",body,footer);
+        if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        android.widget.EditText editor=new android.widget.EditText(this);
+        ruleEditor=editor;
+        editor.setTextSize(14);editor.setTextColor(INK);editor.setBackground(background(PAGE));
+        editor.setPadding(dp(10),dp(10),dp(10),dp(10));editor.setGravity(Gravity.TOP|Gravity.START);
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setHorizontallyScrolling(false);editor.setContentDescription("轻跳 JSON 规则");
+        editor.setText(prefs.getString(AdRules.KEY,"[]"));
+        editor.setSelectAllOnFocus(false);
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);
+        body.addView(bar);
+        link(bar,"添加",()->addRule(editor,pkg));
+        link(bar,"导入",()->{
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+            try{startActivityForResult(pick,PICK_RULES);}catch(Exception e){toast("无法打开文件选择器，请直接粘贴 JSON");}
+        });
+        link(bar,"复制",()->copy(editor.getText().toString()));
+        link(bar,"说明",()->new AlertDialog.Builder(this).setTitle("添加广告规则")
+            .setMessage("从抓取记录进入可自动填入包名。也可以粘贴完整 JSON 数组，或导入文件追加到草稿。\n\npackage 填应用包名。when 填同一弹窗的广告标志或标题。text 填按钮原文，例如「关闭」「跳过」「不再顯示」。id 可选，用于限定控件。无文字时须提供广告专用关闭或跳过 ID。\n\nscope 可填 startup（开屏）、browsing（浏览）或 both（两者）。只点可确认的单个按钮。仅支持轻跳格式，保存 [] 可清空自定义规则。")
+            .setPositiveButton("知道了",null).show());
+        for(int i=0;i<bar.getChildCount();i++){
+            View tool=bar.getChildAt(i);tool.setPadding(0,0,0,0);
+            tool.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        }
+        body.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
+        if(pkg!=null)addRule(editor,pkg);
+        actionRow(footer,"保存",()->{
+            String json=editor.getText().toString();
+            try{
+                int count=AdRules.parse(json).count;
+                prefs.edit().putString(AdRules.KEY,json).apply();
+                updateRuleSummary();dialog.dismiss();toast("已保存 "+count+" 条自定义规则");
+            }catch(IllegalArgumentException e){toast("未保存 · "+e.getMessage());}
+        },"取消",dialog::dismiss,true);
+        dialog.setOnDismissListener(ignored->{if(ruleEditor==editor)ruleEditor=null;forgetPanel(dialog);});
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=PICK_RULES||result!=RESULT_OK||data==null||ruleEditor==null)return;
+        Uri uri=data.getData();
+        if(uri==null||!"content".equals(uri.getScheme())){toast("请选择本地 JSON 文件");return;}
+        android.widget.EditText editor=ruleEditor;
+        new Thread(()->{
+            try(java.io.Reader input=new java.io.InputStreamReader(getContentResolver().openInputStream(uri),
+                java.nio.charset.StandardCharsets.UTF_8.newDecoder())){
+                StringBuilder buf=new StringBuilder();char[] part=new char[2048];
+                for(int n;(n=input.read(part))!=-1;){
+                    if(buf.length()+n>AdRules.LIMIT)throw new IllegalArgumentException("文件超过 32768 个字符");
+                    buf.append(part,0,n);
+                }
+                runOnUiThread(()->{if(ruleEditor==editor)appendRules(editor,buf.toString());});
+            }catch(Exception e){
+                runOnUiThread(()->{if(ruleEditor==editor)toast(e instanceof IllegalArgumentException?e.getMessage():"读取失败，请使用 UTF-8 JSON 文件");});
+            }
+        },"rule-import").start();
     }
     private void setRecoveryReminder(boolean enabled){
         prefs.edit().putBoolean(ServiceRecovery.ENABLED,enabled).apply();
@@ -429,14 +544,19 @@ public final class MainActivity extends Activity {
             .setNegativeButton("关闭",null).show();
     }
     private static String reportPackage(String report) {
-        int start=report.indexOf("应用：");if(start<0)return "";start+=3;int end=report.indexOf('\n',start);
-        String value=report.substring(start,end<0?report.length():end).trim();
+        String value=reportLine(report,"应用：");
         int comma=value.indexOf('，');return comma<0?value:value.substring(0,comma).trim();
+    }
+    private static String reportLine(String report,String marker) {
+        int start=report.indexOf(marker);
+        if(start<0)return "";
+        start+=marker.length();int end=report.indexOf('\n',start);
+        return report.substring(start,end<0?report.length():end).trim();
     }
     private String matchingActions(String advert) {
         String actions=SkipService.connected?SkipService.actionDiagnostic:prefs.getString("action_trace",SkipService.actionDiagnostic);
         String pkg=reportPackage(advert);
-        if(pkg.isEmpty()||!pkg.equals(reportPackage(actions)))return "暂无对应这条广告记录的动作摘要。";
+        if(pkg.isEmpty()||!pkg.equals(reportPackage(actions)))return "暂无此应用的动作记录。";
         String sampled=reportWindow(advert,"\n当前窗口ID="),acted=reportWindow(actions,"，窗口=");
         return !sampled.isEmpty()&&!acted.isEmpty()&&!sampled.equals(acted)
             ?"同应用其他窗口的动作（窗口 "+acted+"，本条采样为 "+sampled+"）\n"+actions:actions;
@@ -460,29 +580,207 @@ public final class MainActivity extends Activity {
         return ReadingHistory.decode(SkipService.connected?SkipService.currentReadings():prefs.getString("recent_reads",""));
     }
     private String pageReport(String page) {
-        return page+"\n\n动作过程：\n"+matchingActions(page)+visualReport(page)+"\n\n前台观察："+SkipService.watchDiagnostic;
+        if(ReadingHistory.windowOnly(page))return page+"\n\n前台观察："+SkipService.watchDiagnostic;
+        return page+"\n\n此应用最近一次动作记录（可能早于本次采样）\n"+matchingActions(page)+visualReport(page)+"\n\n前台观察："+SkipService.watchDiagnostic;
     }
     private String appLabel(String pkg) {
         try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}
         catch(Exception ignored){return pkg;}
     }
+    private static String monitoredReport(String report) {
+        return ReadingHistory.isTransientUi(reportPackage(report))?"暂无应用识别记录":report;
+    }
     private void advertReport() {
         java.util.List<ReadingHistory.Entry> pages=recentReadings().entries();
         String page=pages.isEmpty()?(SkipService.connected?SkipService.realDiagnostic:prefs.getString("real_trace",SkipService.realDiagnostic)):pages.get(0).report;
-        showPage(page);
+        showPage(monitoredReport(page));
     }
     private void showPage(String page) {
-        String report=pageReport(page);
         LinearLayout body=column(),footer=column();
-        ScrollView scroll=new ScrollView(this);scroll.setBackground(background(PAGE));
-        TextView details=text(report,13,INK,false);details.setPadding(dp(13),dp(10),dp(13),dp(12));
-        scroll.addView(details);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        Dialog dialog=panel("界面识别记录","包含未识别的采样",body,footer);
+        String pkg=reportPackage(page),sampleTime=reportLine(page,"采样：");
+        Dialog dialog=panel("识别记录","",body,footer,true);
         LinearLayout tools=new LinearLayout(this);
-        tools.setGravity(Gravity.END);
-        body.addView(tools,0);
+        tools.setGravity(Gravity.CENTER_VERTICAL);body.addView(tools);
+        TextView app=text(pkg.isEmpty()?"":appLabel(pkg),16,INK,true);
+        tools.addView(app,new LinearLayout.LayoutParams(0,-2,1));
         link(tools,"最近应用",()->{dialog.dismiss();selectReading();});
-        actionRow(footer,"复制",()->copy(report),"关闭",dialog::dismiss,true);
+        if(ReadingHistory.windowOnly(page))sampleTime=reportLine(page,"窗口消息：");
+        if(!sampleTime.isEmpty())body.addView(text(sampleTime,12,MUTED,false));
+        gap(body,8);
+        LinearLayout result=column();result.setBackground(background(PAGE));result.setPadding(dp(13),dp(10),dp(13),dp(12));
+        body.addView(result,new LinearLayout.LayoutParams(-1,-2));
+        boolean eventOnly=ReadingHistory.windowOnly(page);
+        if(eventOnly&&page.contains("\n\n上次完整记录")){
+            String earlier=page.substring(page.indexOf("\n\n上次完整记录"));
+            result.addView(text("上次采样 "+reportLine(earlier,"采样：")+" · "+recognitionSummary(reportLine(earlier,"\n结果：")),12,MUTED,false));
+            gap(result,5);
+        }
+        String actions=eventOnly?"":matchingActions(page);
+        boolean bili="tv.danmaku.bili".equals(pkg);
+        List<String> pauseSteps=bili&&!eventOnly?biliPauseSteps(page,visualReport(page),actions):Collections.emptyList();
+        if(!pauseSteps.isEmpty()){
+            for(String step:pauseSteps){
+                if(result.getChildCount()>0)gap(result,5);
+                result.addView(text(step,14,INK,true));
+            }
+        } else {
+            String summary=recognitionSummary(reportLine(page,"\n结果："));
+            result.addView(text(summary,15,INK,true));
+            String action=actionSummary(actions),time=reportLine(actions,"\n记录于 ");
+            if(!action.isEmpty()&&!action.equals(summary)&&(!bili||nearbyActionSeconds(sampleTime,time)>=0)){
+                gap(result,4);
+                result.addView(text("最近操作 · "+action+(time.isEmpty()?"":"\n"+time),12,MUTED,false));
+            }
+        }
+        if(!pkg.isEmpty())link(footer,"为此应用添加规则",()->{dialog.dismiss();editRules(pkg);});
+        actionRow(footer,"复制详情",()->copy(pageReport(page)),"关闭",dialog::dismiss,true);
+    }
+    private static final int BILI_REPORT_SECONDS=20;
+    private static List<String> biliPauseSteps(String page,String visual,String actions){
+        String sample=reportLine(page,"采样："),window=reportWindow(page,"\n当前窗口ID=");
+        int sampleAt=clockSeconds(sample,6),start=-1;
+        if(sampleAt<0)return Collections.emptyList();
+        String phaseWindow="",upper="",lower="";
+        boolean checkingUpper=false,checkingWindow=false,upperPending=false;
+        for(String line:visual.split("\n")){
+            int at=clockSeconds(line,0);
+            if(at<0||clockGap(sampleAt,at)<0||clockGap(sampleAt,at)>BILI_REPORT_SECONDS)continue;
+            if(line.contains(" 暂停广告取帧：")){
+                String seenWindow=reportWindow(line,"，窗口="),elapsed=reportWindow(line,"距起点=");
+                checkingWindow=!seenWindow.isEmpty()&&(window.isEmpty()||window.equals(seenWindow));
+                if(!checkingWindow||elapsed.isEmpty()||elapsed.length()>5)continue;
+                int pauseAt=Math.floorMod(at-Integer.parseInt(elapsed)/1000,86400);
+                if(!seenWindow.equals(phaseWindow)||Math.abs(clockGap(pauseAt,start))>2){
+                    upper=lower="";upperPending=false;start=pauseAt;phaseWindow=seenWindow;
+                }
+                checkingUpper=!line.contains("独立检查底部面板");
+                if(!checkingUpper)upperPending=false;
+            } else if(checkingWindow&&start>=0&&clockGap(at,start)>=0&&clockGap(at,start)<=12){
+                if(checkingUpper&&(line.contains("取消候选附近未匹配展示广告")||line.contains("未确认秒后")))
+                    upper=stepLabel(line,"上方倒计时未识别");
+                else if(checkingUpper&&upper.isEmpty()&&line.contains("未匹配取消字形"))
+                    upper=stepLabel(line,"未识别上方取消按钮");
+                else if(line.contains("等待同窗口新画面")&&line.contains("取消")&&!line.contains("广告面板")){
+                    upper=stepLabel(line,"已识别上方取消按钮，等待确认");
+                    upperPending=true;
+                } else if(upperPending&&(line.contains("系统浮层暂时遮住")||line.contains("画面校验取消：前台应用变化"))){
+                    upper=stepLabel(line,"上方已识别，窗口被遮挡或切换，未点击");
+                    upperPending=false;
+                } else if(upperPending&&(line.contains("当前行未再次确认")||line.contains("VISUAL_CANCELLED："))){
+                    upper=stepLabel(line,"上方已识别，复查未通过，未点击");
+                    upperPending=false;
+                } else if(line.contains("视频内「取消」已点击")){
+                    upper=stepLabel(line,"上方取消按钮已点击");
+                    upperPending=false;
+                } else if(line.contains("已提交视频内「取消」点击")){
+                    upper=stepLabel(line,"上方取消已提交");
+                    upperPending=false;
+                } else if(line.contains("绘制广告面板：已匹配 X")){
+                    lower=stepLabel(line,"已识别底部广告面板");
+                    upperPending=false;
+                } else if(line.contains("BILI_PANEL_LOADING")||line.contains("已匹配标题栏"))
+                    lower=stepLabel(line,"底部面板出现，广告标识待确认");
+                else if(!lower.isEmpty()&&line.contains("VISUAL_CANCELLED：")&&line.contains("；关闭=("))
+                    lower=stepLabel(line,line.contains("控件树未确认绘制层")?"底部广告已识别，控件检查未通过，未点击"
+                        :"底部广告已识别，复查未通过，未点击");
+                else if(!lower.isEmpty()&&(line.contains("前台应用变化")||line.contains("前台切换到")))
+                    lower=stepLabel(line,"底部广告复查因切屏中断");
+            }
+        }
+        String expectedWindow=window.isEmpty()?phaseWindow:window;
+        String actionAt=reportLine(actions,"\n记录于 ");
+        int actedAt=nearbyActionSeconds(sample,actionAt);
+        if(!expectedWindow.isEmpty()&&expectedWindow.equals(reportWindow(actions,"，窗口="))
+            &&actedAt>=0&&(start<0||clockGap(actedAt,start)>=-1&&clockGap(actedAt,start)<=12)){
+            String actionTime=actionAt.substring(11,19);
+            boolean completed=actions.contains(" VISUAL_GESTURE_COMPLETED：")||actions.contains(" GESTURE_COMPLETED：");
+            boolean submitted=actions.contains(" VISUAL_GESTURE_SUBMITTED：")||actions.contains(" GESTURE_SUBMITTED：");
+            boolean rejected=actions.contains(" VISUAL_GESTURE_REJECTED：")||actions.contains(" VISUAL_GESTURE_CANCELLED：")
+                ||actions.contains(" GESTURE_CANCELLED：")||actions.contains(" GESTURE_REJECTED：");
+            if(actions.contains(" BILI_NOTICE_CONFIRMED：")||actions.contains(" BILI_NOTICE_NATIVE："))
+                upper=stepLabel(actionTime,completed?"上方取消按钮已点击":rejected?"上方取消点击未完成":
+                    submitted||actions.contains(" BILI_NOTICE_NATIVE：")?"上方取消已提交":"已识别上方取消按钮");
+            else if(actions.contains(" RENDERED_PANEL_CONFIRMED：")||actions.contains(" BILI_PAIR_CONFIRMED：")
+                ||actions.contains("目标方式=B站暂停广告区域内唯一")){
+                String clicked=actions.contains(" VISUAL_OUTCOME_PANEL_VISIBLE：")?"底部关闭按钮已点击，面板仍可见"
+                    :actions.contains(" VISUAL_OUTCOME_PANEL_NOT_SEEN：")?"底部关闭按钮已点击，复查未再看到面板"
+                    :"底部关闭按钮已点击，关闭结果待核实";
+                lower=stepLabel(actionTime,completed?clicked:rejected?"底部关闭点击未完成":
+                    submitted||actions.contains(" NATIVE_ACCEPTED：")?"底部关闭已提交":"已识别底部关闭按钮");
+            }
+        }
+        List<String> steps=new ArrayList<>(2);
+        if(!upper.isEmpty())steps.add(upper);
+        if(!lower.isEmpty())steps.add(lower);
+        return steps;
+    }
+    private static int nearbyActionSeconds(String sample,String action){
+        int sampledAt=clockSeconds(sample,6),actedAt=clockSeconds(action,11);
+        if(sampledAt<0||actedAt<0||!action.substring(5,10).equals(sample.substring(0,5)))return -1;
+        int age=clockGap(sampledAt,actedAt);
+        return age>=0&&age<=BILI_REPORT_SECONDS?actedAt:-1;
+    }
+    private static int clockSeconds(String value,int offset){
+        if(value.length()<offset+8||value.charAt(offset+2)!=':'||value.charAt(offset+5)!=':')return -1;
+        try {
+            int hour=Integer.parseInt(value.substring(offset,offset+2)),minute=Integer.parseInt(value.substring(offset+3,offset+5));
+            int second=Integer.parseInt(value.substring(offset+6,offset+8));
+            return hour>=0&&hour<24&&minute>=0&&minute<60&&second>=0&&second<60?hour*3600+minute*60+second:-1;
+        } catch(NumberFormatException ignored){return -1;}
+    }
+    private static int clockGap(int later,int earlier){return Math.floorMod(later-earlier+43200,86400)-43200;}
+    private static String stepLabel(String line,String label){return line.substring(0,8)+"  "+label;}
+    private static String recognitionSummary(String result) {
+        if(result.startsWith("画面识别："))result=result.substring("画面识别：".length());
+        if(result.isEmpty())return "暂无识别记录";
+        if(result.contains("等待同窗口新画面")){
+            if(result.contains("广告面板"))return "已识别广告面板，等待确认关闭按钮";
+            if(result.contains("取消"))return "已识别广告预告，等待确认取消按钮";
+            return "已识别目标，等待确认";
+        }
+        if(result.contains("前台应用变化")||result.contains("前台切换到")){
+            if(result.contains("com.miui.screenshot"))return "截屏界面出现，暂停检查";
+            if(result.contains(".systemui"))return "系统界面出现，暂停检查";
+            return "已切换应用，暂停检查";
+        }
+        if(result.contains("同应用窗口已替换")||result.contains("候选刷新失败")||result.contains("按钮位置变化"))
+            return "页面或按钮已变化，未点击";
+        if(result.contains("画面过期")||result.contains("帧过期"))return "画面过期或尺寸变化，未点击";
+        if(result.contains("显示尺寸变化")||result.contains("显示屏变化"))return "显示区域已变化，未点击";
+        if(result.startsWith("BILI_PANEL_LOADING"))return "等底部面板显示广告标识";
+        if(result.contains("已匹配标题栏")&&result.contains("广告面板"))return "认到面板，未确认是广告";
+        if(result.contains("取消候选附近未匹配展示广告")||result.contains("未确认秒后"))return "倒计时没认清，未按取消";
+        if(result.contains("未匹配取消字形"))return "未认到广告预告的取消按钮";
+        if(result.startsWith("未定位到目标"))return "未识别到可操作的广告按钮";
+        if(result.startsWith("画面复查未再匹配广告目标"))return "复查未见原广告按钮";
+        if(result.startsWith("VISUAL_PAIR_CAPTURE"))return "正在复查广告按钮";
+        if(result.startsWith("VISUAL_REFRESH"))return "重新读取当前广告画面";
+        if(result.startsWith("SCREENSHOT_ERROR"))return "系统暂时无法读取画面";
+        if(result.startsWith("VISUAL_PAIR_CANCELLED")||result.startsWith("画面校验取消"))return "无法确认当前页面，未点击";
+        if(result.startsWith("VISUAL_CANCELLED"))return result.contains("控件树未确认绘制层")
+            ?"底部广告已识别，控件检查未通过，未点击":"未确认当前广告按钮，未点击";
+        if(result.startsWith("手势已完成"))return "已点击，等待确认";
+        int end=result.indexOf('；');
+        if(end>=0)result=result.substring(0,end);
+        return result.length()<=60?result:result.substring(0,60)+"…";
+    }
+    private static String actionSummary(String actions) {
+        if(actions.startsWith("同应用其他窗口"))return "";
+        String[] lines=actions.split("\n");
+        for(int i=lines.length-1;i>=0;i--){
+            String line=lines[i];int start=line.indexOf(' '),end=line.indexOf('：');
+            if(start<0||end<=start)continue;
+            switch(line.substring(start+1,end)){
+                case "REVIEW_TARGET_GONE":return "复查未见原广告按钮";
+                case "VISUAL_OUTCOME_UNVERIFIED":return "已点击，关闭结果未核实";
+                case "GESTURE_COMPLETED":case "VISUAL_GESTURE_COMPLETED":return "已点击，等待确认";
+                case "GESTURE_CANCELLED":case "VISUAL_GESTURE_CANCELLED":return "点击被系统取消";
+                case "GESTURE_REJECTED":case "VISUAL_GESTURE_REJECTED":case "NATIVE_REJECTED":return "系统未接受点击";
+                case "GESTURE_SUBMITTED":case "VISUAL_GESTURE_SUBMITTED":case "NATIVE_ACCEPTED":
+                case "NATIVE_FALLBACK_ACCEPTED":case "BILI_NOTICE_NATIVE":return "已提交点击，等待确认";
+            }
+        }
+        return "";
     }
     private void selectReading() {
         java.util.List<ReadingHistory.Entry> pages=recentReadings().entries();
@@ -499,10 +797,10 @@ public final class MainActivity extends Activity {
             }
         });
         LinearLayout footer=column();
-        Dialog dialog=panel("最近应用","最多保留 8 个应用的记录",list,footer);
+        Dialog dialog=panel("最近应用","最近 8 个应用，只有窗口消息时还未完成识别",list,footer);
         list.setOnItemClickListener((parent,row,index,id)-> {
             dialog.dismiss();
-            if(index==0)showPage(SkipService.connected?SkipService.adDiagnostic:prefs.getString("ad_trace",SkipService.adDiagnostic));
+            if(index==0)showPage(monitoredReport(SkipService.connected?SkipService.adDiagnostic:prefs.getString("ad_trace",SkipService.adDiagnostic)));
             else showPage(pages.get(index-1).report);
         });
         actionRow(footer,"复制全部",()-> {

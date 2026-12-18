@@ -137,6 +137,7 @@ public final class PicaVisual {
             int tw=Math.round(th*87/31f);
             for(int y=(int)(h*.075);y+th<h*.125;y+=2)for(int x=(int)(w*.64);x+tw<w*.85;x+=2) {
                 double score=correlation(p,w,x,y,tw,th,BOARD,60,20);
+                if(score>=.70)return true;
                 if(score>best){best=score;bx=x;by=y;bh=th;}
             }
         }
@@ -144,13 +145,72 @@ public final class PicaVisual {
             best=Math.max(best,correlation(p,w,bx+dx,by+dy,Math.round((bh+dh)*87/31f),bh+dh,BOARD,60,20));
         return best>=.70;
     }
-    private static double word(int[] p,int w,int h,int[] box,float[] letters,int sw) {
-        double best=-1;
-        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)for(int dh=-1;dh<=1;dh++)for(int dw=-1;dw<=1;dw++) {
-            int x=box[0]+dx,y=box[1]+dy,tw=box[2]-box[0]+dw,th=box[3]-box[1]+dh;
-            if(x>=0&&y>=0&&tw>0&&th>0&&x+tw<=w&&y+th<=h)best=Math.max(best,correlation(p,w,x,y,tw,th,letters,sw,20));
+    // Pale anti-aliased edges can shift the measured bounds by a few pixels. Try the
+    // measured box first, then align its edges locally, keeping the same glyph threshold.
+    // Four-bit luminance samples of the two footer labels. Only initialise on a
+    // candidate notice, never load theme fonts in the accessibility service.
+    private static final class Theme {
+        static float[] mask(String data){
+            float[] result=new float[data.length()];
+            for(int i=0;i<result.length;i++)result[i]=Character.digit(data.charAt(i),16);
+            return result;
         }
-        return best;
+        static final float[] KAI_LEFT=mask(
+            "ffffffffffffffffffffffffeedcbefffffffffffffffdeffffffffffffffffffcccbbbbaaaa9cefffa999989aabbefffaaaaaaba9889abffffecbbbaaa9afff"+
+            "fa998888889aacefffbbbbb8bddeeffffa9aabaacb98cddffffe988889999ffffc999aaa8acddffffffffff9dffffffffbbddcbbffa9ffffffffa99aabbccfff"+
+            "ffffffb99ffffffffffacbb8999adffffcadddacb98899ffffffffffffffffffffffff98bffffffffff899989999cffffc9bbb9cb9aab8fffffffffffffffeef"+
+            "fffffe88dffffffffff8abb8acb9bffffd8aaa8cbacdd8fffeeeeeddddcccbbffffffa88ddfffffffff8eff9ceb9cfffff9ddc9dc88888fff9888888888889ae"+
+            "ffffe988c9dffffffff8aa989999cfffffaa9abac9dde8fffdbaabca9bdeeeefffffb998c9adfffffff899989aa9cffffba9999acaddd9ffffeddeeb9cfeffff"+
+            "fffb9e98efa8cffffff8eff9dfd9bfffe98adb8cc89999ffffffbafb9ce8cfffffe8cf98efe98dfffff8eff9cec8acbffe99cd99caeff9ffffff99fb9cf98eff"+
+            "ffaaef98effd89cfdba8aa989998899efc999b98baffe9fffffe8cfb9cfd8bffeacfff98efffebdfebb8bcccddc9befffabaaabab9ab9bfffffaaffc9cffd8bf"+
+            "dbffff98effffffffff8efffffd9cffffcdcebdbebefbeffffe9dffc9cfffa8effffff98effffffffff8efffffd9cffff9b9d9c8face8cffffbafffc9cfffd8e"+
+            "ffffff98effffffffff8efffdcc9cfffe8e89caaa8efe9dffbcffbba9cffffefffffff98effffffffff8efffd9a9cfffd8f98dbc9bfffaaffdfffc999cffffff"+
+            "ffffff98effffffffff8effffb99cfffd9fb9ffeaffffc9fffffffb89cfffffffffffffefffffffffffefffffffeffffffffffffffffffeffffffffeefffffff");
+        static final float[] KAI_RIGHT=mask(
+            "fffffffffeeffffffffffffffffffffffffffffffb9fffffffffffb8dffffffffffffffffbafffffffffffe99ffffffffbbbaad9d9acbbdfffe8cdcb8abaaadf"+
+            "f98899b8988898afffd89988888998cffcb8cdc888aab9cfffc888889aabb8efffd9ffabab99daffff9cffffffffbcffffcbffac8db9ccffff8dedddddccbfff"+
+            "ff9cdefc898888dfffdd88888889dffffe899afa9a89bbefffffccca9eeefffffb8b89c8ed8adeffffffcbfb9ffffffffa8e89a8cb89acffffffa9fb9eddffff"+
+            "dc8e88c9cc8beeffffff99fb8999dfffce8e89f9dc8addfffffe8afb9dddefffff8a89f999899afffff989db9fffffffff8889f9dd9bffffffe898899fffffff"+
+            "ff8bcdf9fe9cffffffc9ed989dffffffffdffff89988899efe9efffda988aabefffffff89aaaabbefbbffffffca9988efffffffefffffffffefffffffffffeef");
+        static final float[] RUBY_LEFT=mask(
+            "fffaffffdffffffffffffffefffefffffffffffffedfffffffffffffdfffeffffffaffffdefffffffffffffeffedffffffffffeffeffffffffffffffaffffdff"+
+            "fffaccfdfbfffffffffdafccdffeffffffccffefedbf9befffffedef9cdffbfffffbfeedfafffffffffdefaeaffdffffffebffdfcc8fbbdffffffbef9faffbff"+
+            "fffbbcfcb9fffffffffaaecbdffeffffffdeffefedefedefffffebceafaffbffffffffffffffffffffffffffffffffffffeeeeeeffffffffffffffffffffffff"+
+            "ffffffffffffffffffffffffffffeffffe888888bd99999affffffffffffffffd99999999998bffffca9999889999efffe8ddddcaddc8ccdffffebbbbbbbbcff"+
+            "ffffff9cffffffffffffffe9cffffffffe899999befc9eefffffebaaaaaaabffffffeb8effffffffffebbaa89aaaaefffe8bbbbabe98888affffffffffffffff"+
+            "ffffa98dbcffffffffb8bbb8accc9dffffbabbbadf8effc9fffdccccccdddddefff9ad9cc8bfffffffc9ffe9beeeadffffcbcfcaff888889fffa99999888888b"+
+            "ffaaff9cfeaaefffffc8999899998dffff9cad9eac8cddb9ffffffffdafffffffb9fff9cfffbcfffffc9fff9cfffadffff99efb8cf899989ffffcbffeaffccff"+
+            "fbffff9cffffffffea989a98999989dfff9d8cbbaa8ceeb9fffd9effe9ffe8bfffffff9cfffffffffca8bccccccc9beffc9a9aaaa99cddb9fff9cffff9fffe9c"+
+            "ffffff9cffffffffffd9ffffffffadffffcfedfeefb8888cfffdfffff9fffffeffffffacffffffffffe8fffffffc9dfffd9dae9dbdbefdbdfffffffe98ffffff"+
+            "ffffffcdfffffffffffafffffffd8dfffaceaeafb99ffeb9ffffffffdbffffffffffffffffffffffffffffffffffeffffefffffffefffffeffffffffffffffff");
+        static final float[] RUBY_RIGHT=mask(
+            "fffffffffffdffffffffeeeffffffffffffffeffffeaeffffffdeffffffffffffffcbabfbfabcfffffddefdfdcdfbcffffeecabe8ecfffffffdeefdfefdfcbff"+
+            "fffbaad9aeccdffffffdffdfffefccffffffecfffffeffffffffffffffffeefffffffffffffcffffffffffffbdffffffffffffffffd8ffffffdcccccaabbbbbe"+
+            "f98888bb9988888dfda999999aaaaa8dfec8eefacc8eed8dfeacffffffffff9eff9aeefadbafed9effdda99999999dbffc8998dfc9eabfffffffffffadffffff"+
+            "f98eeade8898899fffffffffadffffffca8edadb88e8dfffffffefffaceeeffffe8ed9b9a8989bdffffe9fffa8999effffaaaadda8a8bdeffffcafffadffffff"+
+            "ffffffffa88889cffff889debcffffffffffffff98d8bdefffcaeda989bbbccfffffffffa89899affebefffffdba999effffffffeeeeeeefffffffffffffffff");
+    }
+    private static boolean labels(int[] p,int w,int h,int[] left,int[] right){
+        if(word(p,w,h,left,NEVER,80)&&word(p,w,h,right,CONFIRM,40))return true;
+        boolean ruby=(left[3]-left[1])*10>(left[2]-left[0])*3;
+        return word(p,w,h,left,ruby?Theme.RUBY_LEFT:Theme.KAI_LEFT,64)
+            &&word(p,w,h,right,ruby?Theme.RUBY_RIGHT:Theme.KAI_RIGHT,32);
+    }
+    private static boolean word(int[] p,int w,int h,int[] box,float[] letters,int sw) {
+        int width=box[2]-box[0],height=box[3]-box[1];
+        int tolerance=Math.min(3,Math.max(2,height/14));
+        for(int radius=0;radius<=tolerance;radius++){
+            for(int dh=-radius;dh<=radius;dh++)for(int dw=-radius;dw<=radius;dw++){
+                int tw=width+dw,th=height+dh;
+                if(tw<=0||th<=0)continue;
+                for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+                    if(Math.max(Math.max(Math.abs(dw),Math.abs(dh)),Math.max(Math.abs(dx),Math.abs(dy)))!=radius)continue;
+                    int x=box[0]+dx,y=box[1]+dy;
+                    if(x>=0&&y>=0&&x+tw<=w&&y+th<=h&&correlation(p,w,x,y,tw,th,letters,sw,20)>=.72)return true;
+                }
+            }
+        }
+        return false;
     }
     private static BiliVisual.Result notice(int[] p,int w,int h) {
         int start=-1,last=-1;
@@ -166,10 +226,9 @@ public final class PicaVisual {
                     int[] left=labelBox(p,w,(int)(w*.14),(int)(w*.45),Math.max(0,start-2),Math.min(h,last+3)),right=labelBox(p,w,(int)(w*.60),(int)(w*.86),Math.max(0,start-2),Math.min(h,last+3));
                     int lw=left[2]-left[0],lh=left[3]-left[1],rw=right[2]-right[0],rh=right[3]-right[1];
                     if(lw>w*.10&&lw<w*.25&&rw>w*.05&&rw<w*.13&&lh>0&&rh>0
-                        &&word(p,w,h,left,NEVER,80)>=.72
-                        &&word(p,w,h,right,CONFIRM,40)>=.72) {
+                        &&labels(p,w,h,left,right)) {
                         int pale=0;
-                        for(int i=1;i<=9;i++)for(int dy:new int[]{-height/2,height+height/2}) {
+                        for(int i=1;i<=9;i++)for(int dy:new int[]{-height/4,height+height/4}) {
                             int sy=start+dy;if(sy>=0&&sy<h&&white(p[sy*w+(int)(w*(.08+i*.084))]))pale++;
                         }
                         boolean line=false;
@@ -244,6 +303,23 @@ public final class PicaVisual {
         return found;
     }
     public static boolean trusted(String pkg){return "com.picacomic.fregata".equals(pkg);}
+    static boolean noticeButtons(String pkg,java.util.List<AdMatcher.Node> nodes,int w,int h){
+        if(!trusted(pkg)||w<=0||h<=0)return false;
+        int left=-1,right=-1;
+        for(AdMatcher.Node node:nodes){
+            if(!node.visible||!node.enabled||node.editable||node.password||node.checkable
+                ||node.left<0||node.right>w||node.left>=node.right||node.top>=node.bottom||node.bottom>h)continue;
+            int x=(node.left+node.right)/2,y=(node.top+node.bottom)/2;
+            if(y<h*.84||y>h*.98)continue;
+            if(x>=w*.14&&x<=w*.45&&button(node,"不再顯示","不再显示"))left=y;
+            if(x>=w*.60&&x<=w*.86&&button(node,"確定","确定"))right=y;
+        }
+        return left>=0&&right>=0&&Math.abs(left-right)<=w*.025;
+    }
+    private static boolean button(AdMatcher.Node node,String original,String simplified){
+        return original.equals(node.text)||original.equals(node.desc)||simplified.equals(node.text)||simplified.equals(node.desc);
+    }
+
     /** One-way layout signal from static notice text rows; never retains pixels or text. */
     public static long noticeSignature(int[] p,int w,int h) {
         long signature=0;double[][] cells=new double[8][9];
@@ -260,8 +336,12 @@ public final class PicaVisual {
     public static Result detect(int[] p,int w,int h){return detect(p,w,h,"");}
     public static Result detect(int[] p,int w,int h,String pkg) {
         if(p==null||w<240||h<w*1.4||h>w*3||p.length!=(long)w*h)return none("画面尺寸不适用",false);
-        BiliVisual.Result n=notice(p,w,h);if(n!=null)return new Result(n,SplashActions.PICA_NOTICE,false);
         boolean known=trusted(pkg);
+        // A gallery or chat can display a perfect copy of a notice, including both buttons.
+        if(known){
+            BiliVisual.Result n=notice(p,w,h);
+            if(n!=null)return new Result(n,SplashActions.PICA_NOTICE,false);
+        }
         if(!(known?pinkHeader(p,w,h):adFrame(p,w,h)))return none("未匹配哔咔公告或开屏关闭上下文",false);
         BiliVisual.Result x=known?contrastClose(p,w,h):cross(p,w,h);
         if(x!=null&&x.size<0)return none("多个关闭图形，未点击",true);

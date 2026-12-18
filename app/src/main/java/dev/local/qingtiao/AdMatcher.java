@@ -47,6 +47,47 @@ public final class AdMatcher {
         }
         return false;
     }
+    static boolean webAdDismissButton(Node n){
+        return webId(n,"dismiss-button")&&n.visible&&n.enabled&&n.clickable&&!n.scrollable
+            &&!n.password&&!n.editable&&!n.checkable&&explicitAdClose(n);
+    }
+    private static boolean webId(Node n,String id){
+        if(n.id==null)return false;
+        int start=n.id.lastIndexOf('/')+1;
+        return n.id.length()-start==id.length()&&n.id.startsWith(id,start);
+    }
+    private static boolean adOverlayBounds(Node box,int w,int h){
+        return box.visible&&box.enabled&&!box.password&&!box.editable&&!box.checkable
+            &&box.left>=0&&box.top>=0&&box.right<=w&&box.bottom<=h
+            &&box.right-box.left>=w*.80&&box.bottom-box.top>=h*.65;
+    }
+    private static boolean inWebView(List<Node> nodes,int parent){
+        for(int depth=0;parent>=0&&parent<nodes.size()&&depth<20;depth++){
+            Node n=nodes.get(parent);
+            if(n.visible&&"android.webkit.WebView".equals(n.className))return true;
+            parent=n.parent;
+        }
+        return false;
+    }
+    private static boolean webAdOverlay(List<Node> nodes,int index,int w,int h){
+        Node button=nodes.get(index);
+        if(!small(button,w,h)||button.right-button.left>w*.24||button.bottom-button.top>h*.08)return false;
+        for(int i=0;i<nodes.size();i++){
+            Node box=nodes.get(i);
+            if(!webId(box,"ad_position_box")||!adOverlayBounds(box,w,h)||!inside(button,box)
+                ||button.right<box.right-w*.07||button.left<box.right-w*.23||button.top>box.top+h*.038)continue;
+            boolean webDocument=inWebView(nodes,box.parent);
+            boolean insideOverlay=descendant(nodes,index,i)||webDocument&&button.parent==box.parent;
+            for(int j=0;j<nodes.size();j++){
+                Node frame=nodes.get(j);
+                if(webId(frame,"ad_iframe")&&adOverlayBounds(frame,w,h)&&inside(frame,box)
+                    &&frame.top<=box.top+h*.035&&frame.bottom>=box.bottom-h*.12
+                    &&(descendant(nodes,j,i)||webDocument&&frame.parent==box.parent)
+                    &&(insideOverlay||descendant(nodes,index,j)))return true;
+            }
+        }
+        return false;
+    }
     public static boolean biliCloseControl(Node n) {
         if(closeControl(n))return true;
         for(String value:new String[]{n.text,n.desc}) {
@@ -269,6 +310,14 @@ public final class AdMatcher {
         List<Integer> result=new ArrayList<>();if(w<=0||h<=0||sensitive(nodes)) return result;
         if(nativeSplash>=0){result.add(nativeSplash);return result;}
         if(nativeSplash==NativeSplashSkip.CONFLICT)return result;
+        if(browsing){
+            int webClose=-1;
+            for(int i=0;i<nodes.size();i++)if(webAdDismissButton(nodes.get(i))&&webAdOverlay(nodes,i,w,h)){
+                if(webClose>=0)return result;
+                webClose=i;
+            }
+            if(webClose>=0){result.add(webClose);return result;}
+        }
         boolean evidence=false,pageScrolling=false,timedAmbiguous=false,explicitAmbiguous=false;int visibleCount=0;
         Node timedTarget=null,explicitTarget=null;
         for(Node n:nodes) {

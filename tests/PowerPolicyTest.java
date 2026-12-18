@@ -73,13 +73,42 @@ public final class PowerPolicyTest {
         check(review.requestDelay(40000,true)>0,"per-minute screenshot cap retained even for confirmation");
         check(review.pairedRefreshAt(40000,39106)<0,"expired panel recovery also respects the minute cap");
         replaySlowPanelReview();
+        replayInterruptedPair();
         check(ScanPacing.watchDelay(false,true,false)<0&&ScanPacing.watchDelay(true,false,true)<0,"disabled/locked schedule has no timer wakeups");
         check(ScanPacing.watchDelay(true,true,false)>0&&ScanPacing.eventDelay(true,false,false,false)==30,"unlock/enable can rearm observation and immediate event scan");
         for(String path:args)replayImage(path);
         System.out.println("PASS: "+checks+" power-policy replay checks; quiet launch timer scans="+wakes+", idle root checks/min="+(60000/idleDue));
     }
+    private static void replayInterruptedPair(){
+        int w=1200,h=2670,window=8165;
+        String owner="tv.danmaku.bili";
+        BiliVisual.Result sheet=new BiliVisual.Result(677,549,20,"ad panel",true,40,1071);
+        CanvasSkipVisual.Proof proof=new CanvasSkipVisual.Proof();
+        check(!proof.confirm(owner,window,0,w,h,sheet,35520,35639),"first recognized sheet waits");
+        check(!proof.confirm(owner,window,0,w,h,sheet,35790,35989),"a close pair still needs a frame with enough separation");
+        check(VisualReview.awaitingPair(true,window,window,proof.lastFrame(),36202),
+            "the reported new player page event cannot preempt the existing lower confirmation");
+        check(!VisualReview.awaitingPair(true,window+1,window,proof.lastFrame(),36202)
+            &&!VisualReview.awaitingPair(true,window,window,proof.lastFrame(),36990),"window change or expiration releases the protection");
+        check(proof.confirm(owner,window,0,w,h,sheet,36330,36410),"one more fresh same-window frame completes the check");
+    }
     private static void replaySlowPanelReview(){
         String owner="tv.danmaku.bili";
+        VisualReview slow=new VisualReview();
+        slow.requested(6063);
+        long read=6073,finished=8470;
+        check(slow.pairedRefreshAt(finished,read)<0&&slow.panelRestartAt(finished,read,true,false)==finished,
+            "2397 ms traversal must discard both old frames and promptly request a new pair");
+        check(slow.panelRestartAt(finished,read,false,false)<0&&slow.panelRestartAt(finished,read,true,true)<0
+            &&slow.panelRestartAt(read+3501,read,true,false)<0,"never carry a restart to another window or repeat it");
+        for(int i=1;i<59;i++)slow.requested(6063+i);
+        check(slow.panelRestartAt(finished,read,true,false)<0,"no recovery without two available capture slots");
+        VisualReview.Context tree=new VisualReview.Context(8470,8,7);
+        VisualReview.BiliContext current=tree.bindPanel(8510,8560,8,7,1128,915,65,1787);
+        check(current!=null&&current.current(8860,8920,8,7,1128,915,65,1787)
+            &&!current.current(8860,9071,8,7,1128,915,65,1787),"same panel can reuse the tree without resetting its age");
+        check(tree.bindPanel(8510,8560,8,8,1128,915,65,1787)==null
+            &&tree.bindPanel(8510,8560,9,7,1128,915,65,1787)==null,"changed layout or window rejects discovery reuse");
         int w=1200,h=2670,window=3976;
         BiliVisual.Result panel=new BiliVisual.Result(677,549,20,"ad panel",true,40,1071);
         CanvasSkipVisual.Proof proof=new CanvasSkipVisual.Proof();

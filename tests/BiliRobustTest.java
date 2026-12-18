@@ -199,6 +199,76 @@ public final class BiliRobustTest {
         playing.add(new AdMatcher.Node(0,40,897,180,937,"全部评论",""));
         check(!BiliPanel.drawnTargetProblem(playing,1200,2670,1128,916,66,1774).isEmpty(),
             "an actual ordinary title aligned with the X still blocks even with ad evidence underneath");
+        List<AdMatcher.Node> drawnCue=new ArrayList<>();
+        drawnCue.add(new AdMatcher.Node(-1,0,0,1200,2670,"",""));
+        drawnCue.add(new AdMatcher.Node(0,0,809,1200,2670,"",""));
+        AdMatcher.Node child=new AdMatcher.Node(1,876,898,963,985,"","");
+        child.className="android.view.View";child.clickable=true;
+        drawnCue.add(child);
+        check(BiliPanel.hasDrawnSheetCue(drawnCue,1200,2670),"reported anonymous overlay child renews one discovery opportunity");
+        check(!BiliPanel.drawnTargetProblem(drawnCue,1200,2670,919,941,-1,-1).isEmpty(),
+            "the discovery control is not a verified close target");
+        child.text="菜单";
+        check(!BiliPanel.hasDrawnSheetCue(drawnCue,1200,2670),"labelled ordinary toolbar does not start this probe");
+        AdMatcher.Node countdown=new AdMatcher.Node(0,69,684,348,737,"1秒后将展示广告","");
+        check(BiliPauseNotice.treeCueOffset(Arrays.asList(countdown),1200,2670)==2000,
+            "video countdown found in a fresh tree can start discovery without event text");
+        countdown.visible=false;
+        check(BiliPauseNotice.treeCueOffset(Arrays.asList(countdown),1200,2670)<0,"hidden video countdown does not request frames");
+        countdown.visible=true;countdown.right=340;
+        AdMatcher.Node cancel=new AdMatcher.Node(0,368,675,451,741,"取消","");
+        cancel.clickable=true;
+        check(BiliPauseNotice.nativePair(Arrays.asList(countdown,cancel),1200,2670,null)!=null,
+            "exact countdown and unique cancel in the video row can use native click");
+        cancel.top+=120;cancel.bottom+=120;
+        check(BiliPauseNotice.nativePair(Arrays.asList(countdown,cancel),1200,2670,null)==null,
+            "unrelated cancel cannot borrow a countdown elsewhere");
+        check(JumpPromo.caption("连续登录1天，+1抽奖券")&&!JumpPromo.caption("检测到您的Jump版本过低"),
+            "only an explicit promotion caption can reopen capture after startup");
+        AdMatcher.Node inlineRow=new AdMatcher.Node(-1,36,839,1200,989,"","");
+        AdMatcher.Node inlineMenu=new AdMatcher.Node(0,962,967,1047,1079,"","tv.danmaku.bili:id/more_layout");
+        inlineMenu.clickable=true;
+        check(BiliPanel.hasInlinePlayerCard(Arrays.asList(inlineRow,inlineMenu),1200,2670),
+            "reported player card is eligible as a timing cue");
+        BiliPauseNotice.Area inlineArea=BiliPanel.pauseNoticeArea(Arrays.asList(inlineRow,inlineMenu),1200,2670,inlineRow);
+        check(BiliPauseNotice.targetPosition(1200,2670,410,710,inlineArea)
+            &&!BiliPauseNotice.targetPosition(1200,2670,1128,915,inlineArea),
+            "card edge anchors the cancel inside the video and excludes the lower sheet");
+        AdMatcher.Node tallSurface=new AdMatcher.Node(0,90,134,1110,1944,"","");
+        tallSurface.className="android.view.SurfaceView";
+        BiliPauseNotice.Area tallArea=BiliPanel.pauseNoticeArea(Arrays.asList(tallSurface,inlineRow),1200,2670,inlineRow);
+        check(tallArea!=null&&tallArea.contains(1200,2670,410,1844)&&!tallArea.contains(1200,2670,410,710),
+            "verified tall surface takes precedence over a stale short row");
+        inlineRow.top+=400;inlineRow.bottom+=400;inlineMenu.top+=400;inlineMenu.bottom+=400;
+        check(!BiliPanel.hasInlinePlayerCard(Arrays.asList(inlineRow,inlineMenu),1200,2670),
+            "a menu farther down the page does not arm a player check");
+        AdMatcher.Node follow=new AdMatcher.Node(0,948,968,1164,1040,"关注","tv.danmaku.bili:id/follow");
+        AdMatcher.Node share=new AdMatcher.Node(0,938,1320,1164,1494,"分享","tv.danmaku.bili:id/frame_share");
+        follow.clickable=share.clickable=true;
+        check(BiliPanel.videoDetailPage(Arrays.asList(follow,share),1200,2670),
+            "latest video detail layout is recognized without a visible renderer or inline card");
+        List<AdMatcher.Node> livePlayer=Arrays.asList(follow,share);
+        check(BiliPanel.noticeTargetProblem(livePlayer,1200,2670,415,710).isEmpty(),
+            "an uncached pause frame can use the live player tree without a native Cancel node");
+        check(BiliPanel.noticeTargetProblem(Arrays.asList(tallSurface),1200,2670,413,1849).isEmpty(),
+            "fresh review also accepts the tall video renderer");
+        check(!BiliPanel.noticeTargetProblem(livePlayer,1200,2670,1128,915).isEmpty(),
+            "the bottom X cannot pass the Cancel check");
+        check(!BiliPanel.noticeTargetProblem(Arrays.asList(follow),1200,2670,415,710).isEmpty(),
+            "a departed player cannot borrow an earlier pair");
+        AdMatcher.Node sensitive=new AdMatcher.Node(0,12,400,700,500,"确认支付","");
+        check(!BiliPanel.noticeTargetProblem(Arrays.asList(follow,share,sensitive),1200,2670,415,710).isEmpty(),
+            "a fresh sensitive page blocks even an otherwise valid player");
+        List<AdMatcher.Node> capped=new ArrayList<>(livePlayer);
+        while(capped.size()<1000)capped.add(follow);
+        check(!BiliPanel.noticeTargetProblem(capped,1200,2670,415,710).isEmpty(),
+            "an incomplete tree cannot authorize a notice click");
+        check(!BiliPanel.videoDetailPage(Arrays.asList(follow),1200,2670),
+            "a lone follow button does not arm an observation");
+        share.top=830;share.bottom=950;
+        check(!BiliPanel.videoDetailPage(Arrays.asList(follow,share),1200,2670),
+            "menu or share above the author row is not the video detail layout");
+
         List<AdMatcher.Node> rendered=new ArrayList<>();
         rendered.add(new AdMatcher.Node(-1,0,0,1200,2670,"",""));
         AdMatcher.Node web=new AdMatcher.Node(0,0,809,1200,2670,"","");web.className="android.webkit.WebView";rendered.add(web);
@@ -256,6 +326,31 @@ public final class BiliRobustTest {
         resumed.add(new AdMatcher.Node(0,540,898,668,934,"评论区",""));
         check(!BiliPanel.drawnTargetProblem(resumed,1200,2670,1128,915,67,1855).isEmpty(),
             "a real ordinary title on the close row still vetoes the new corroboration");
+        List<AdMatcher.Node> player=BiliVisualTest.playerTreeWithoutDrawnPanel(1200,2670);
+        check(BiliPanel.videoDetailPage(player,1200,2670)&&RenderedAdPanel.visibleControls(player,1200,2670,true)==0,
+            "the reported video detail cue can be present while the drawn ad is absent from accessibility");
+        check(!RenderedAdPanel.targetProblem(player,1200,2670,1128,915,67,1773,false,true).isEmpty()
+            &&BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,67,1773).isEmpty(),
+            "the exact reported pixel anchors can be corroborated by the Bili player underneath");
+        check(!BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,-1,-1).isEmpty(),
+            "a video detail page and close picture still need the independent advertisement badge");
+        player.get(3).visible=false;
+        check(!BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,67,1773).isEmpty(),
+            "a lone follow control does not corroborate a drawn sheet");
+        player.get(3).visible=true;
+        AdMatcher.Node overlay=new AdMatcher.Node(0,1080,883,1176,951,"更多","");overlay.clickable=true;
+        player.add(overlay);
+        check(!BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,67,1773).isEmpty(),
+            "an ordinary clickable control directly under the X blocks the player-only fallback");
+        player.remove(overlay);
+        player.add(new AdMatcher.Node(0,540,898,668,934,"评论区",""));
+        check(!BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,67,1773).isEmpty(),
+            "a real comments title in the same row blocks the player-only fallback");
+        player.remove(player.size()-1);
+        AdMatcher.Node input=new AdMatcher.Node(0,160,2100,1000,2280,"","");input.editable=true;
+        player.add(input);
+        check(!BiliPanel.drawnTargetProblem(player,1200,2670,1128,915,67,1773).isEmpty(),
+            "the lower player-only fallback cannot confirm an overlapping input surface");
         BiliVisual.Result firstPanel=new BiliVisual.Result(676,550,16,"",true,41,1064);
         BiliVisual.Result movedLabel=new BiliVisual.Result(676,550,16,"",true,41,1091);
         proof.reset();

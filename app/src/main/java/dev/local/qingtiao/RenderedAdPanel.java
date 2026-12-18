@@ -119,10 +119,9 @@ final class RenderedAdPanel {
     static BiliVisual.Result detect(int[] pixels,int w,int h){
         BiliVisual.Result close=BiliVisual.detect(pixels,w,h);
         if(!close.found())return close;
-        PanelAdLabel.Position label=headerHeight(close.y,h)?PanelAdLabel.find(pixels,w,h,close.y):null;
-        if(label==null){
-            return new BiliVisual.Result(0,0,0,"绘制广告面板：已匹配标题栏，未确认下方独立「广告」字样与卡片边缘");
-        }
+        if(!headerHeight(close.y,h))return new BiliVisual.Result(0,0,0,"绘制广告面板：标题栏位置不适用");
+        PanelAdLabel.Position label=PanelAdLabel.find(pixels,w,h,close.y);
+        if(label==null)return BiliVisual.Result.partialPanel("绘制广告面板：已匹配标题栏，未确认下方独立「广告」字样与卡片边缘");
         return new BiliVisual.Result(close.x,close.y,close.size,
             "绘制广告面板：已匹配 X、三点、拖动条及下方独立「广告」字样",true,label.x,label.y);
     }

@@ -15,6 +15,32 @@ public final class PicaVisualTest {
         int w=image.getWidth(),h=image.getHeight();return PicaVisual.detect(image.getRGB(0,0,w,h,null,0,w),w,h,pkg);
     }
     public static void main(String[] args)throws Exception {
+        // Cropped controls only. Never store announcement content or URLs.
+        BufferedImage strip=ImageIO.read(new File("tests/fixtures/pica-controls.png"));
+        for(int missing=0;missing<=4;missing++){
+            BufferedImage page=new BufferedImage(575,1280,BufferedImage.TYPE_INT_RGB);
+            Graphics2D pen=page.createGraphics();pen.setColor(Color.WHITE);pen.fillRect(0,0,575,1280);
+            pen.drawImage(strip,0,98,575,160,0,0,575,62,null);
+            pen.drawImage(strip,0,1165,575,1240,0,70,575,145,null);
+            if(missing==1)pen.fillRect(0,0,575,170);
+            if(missing==2)pen.fillRect(0,1175,260,60);
+            if(missing==3)pen.fillRect(320,1175,240,60);
+            if(missing==4)pen.fillRect(0,1165,575,4);
+            pen.dispose();
+            PicaVisual.Result hit=detect(page);
+            check(missing==0?hit.kind==SplashActions.PICA_NOTICE&&Math.abs(hit.target.x-164)<6&&Math.abs(hit.target.y-1205)<6:
+                !hit.target.found(),"paired footer and header required, missing="+missing);
+            check(!detect(page,"gallery.app").target.found(),"screen copies cannot trigger notices");
+        }
+        AdMatcher.Node left=new AdMatcher.Node(0,50,1168,284,1236,"不再顯示","");
+        AdMatcher.Node right=new AdMatcher.Node(0,288,1168,528,1236,"確定","");
+        java.util.List<AdMatcher.Node> pair=java.util.Arrays.asList(left,right);
+        check(PicaVisual.noticeButtons("com.picacomic.fregata",pair,575,1280),"native hint");
+        check(!PicaVisual.noticeButtons("gallery.app",pair,575,1280),"foreign hint");
+        right.top-=80;right.bottom-=80;
+        check(!PicaVisual.noticeButtons("com.picacomic.fregata",pair,575,1280),"separate rows");
+        right.visible=false;
+        check(!PicaVisual.noticeButtons("com.picacomic.fregata",pair,575,1280),"single label");
         SplashActions gate=new SplashActions();
         check(gate.allowsNotice(0),"notice initially allowed");gate.markNotice(0);
         check(!gate.allowsNotice(0)&&!gate.allowsNotice(7),"same notice and tiny frame differences not pressed repeatedly");

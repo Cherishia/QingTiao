@@ -7,10 +7,14 @@ import java.util.Locale;
 public final class AdSurface {
     private static final java.util.regex.Pattern AD_IMAGE=java.util.regex.Pattern.compile("(?:iv_|img_|image_)?advertisement(?:_image|_img)?");
     public static boolean present(List<AdMatcher.Node> nodes,int w,int h){
+        return covering(nodes,w,h,null);
+    }
+    static boolean covering(List<AdMatcher.Node> nodes,int w,int h,AdMatcher.Node label){
         if(nodes==null||nodes.size()>=1000||w<=0||h<w*1.4||AdMatcher.sensitive(nodes))return false;
         for(AdMatcher.Node n:nodes){
             if(!n.visible||!n.enabled||n.editable||n.checkable||n.scrollable||n.left<0||n.top<0||n.right>w||n.bottom>h
                 ||n.right-n.left<w*.80||n.bottom-n.top<h*.70||(long)(n.right-n.left)*(n.bottom-n.top)<w*(long)h*.65)continue;
+            if(label!=null&&(label.left<n.left||label.top<n.top||label.right>n.right||label.bottom>n.bottom))continue;
             String id=n.id==null?"":n.id.substring(n.id.lastIndexOf('/')+1).toLowerCase(Locale.ROOT);
             String cls=n.className==null?"":n.className.toLowerCase(Locale.ROOT);
             if(id.contains("splash_ad")||id.contains("ad_splash")||id.equals("startup_ad")||id.startsWith("startup_ad_")

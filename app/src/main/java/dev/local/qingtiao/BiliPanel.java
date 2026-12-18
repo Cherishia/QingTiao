@@ -198,6 +198,88 @@ public final class BiliPanel {
             &&MatchPolicy.normalize(node.text).isEmpty()&&MatchPolicy.normalize(node.desc).isEmpty()
             &&width>=w*.06&&width<=w*.17&&height>=w*.06&&height<=w*.17;
     }
+    /** A fresh lower sheet is a reason to take a frame. Its controls do not supply a touch target. */
+    static boolean hasDrawnSheetCue(List<AdMatcher.Node> nodes,int w,int h){
+        for(AdMatcher.Node n:nodes){
+            if(n.parent<0||n.parent>=nodes.size()||n.left<w*.70||n.top<h*.23
+                ||!anonymousHeaderControl(n,w,h))continue;
+            AdMatcher.Node sheet=nodes.get(n.parent);
+            if(sheet(sheet,w,h)&&inside(n,sheet)&&n.bottom<=sheet.top+w*.18)return true;
+        }
+        return false;
+    }
+    /** A newly inserted card just under the player can open a short observation. */
+    static boolean hasInlinePlayerCard(List<AdMatcher.Node> nodes,int w,int h){
+        return inlinePlayerRow(nodes,w,h)!=null;
+    }
+    static AdMatcher.Node inlinePlayerRow(List<AdMatcher.Node> nodes,int w,int h){
+        for(AdMatcher.Node n:nodes){
+            if(!active(n)||!n.clickable||!"tv.danmaku.bili:id/more_layout".equals(n.id)||n.left<w*.78
+                ||n.parent<0||n.parent>=nodes.size()||!insideScreen(n,w,h))continue;
+            AdMatcher.Node row=nodes.get(n.parent);
+            int rowHeight=row.bottom-row.top;
+            if(active(row)&&insideScreen(row,w,h)&&row.left<=w*.14&&row.right>=w*.91
+                &&row.top>=h*.28&&row.top<=h*.37&&rowHeight>=w*.06&&rowHeight<=w*.18
+                &&n.top>=row.top&&n.top<row.bottom&&n.bottom<=row.bottom+w*.10)return row;
+        }
+        return null;
+    }
+    static String noticeTargetProblem(List<AdMatcher.Node> nodes,int w,int h,int x,int y){
+        if(nodes.size()>=1000)return "播放器控件读取未完成";
+        if(AdMatcher.sensitive(nodes))return "当前页面含敏感控件";
+        BiliPauseNotice.Area area=pauseNoticeArea(nodes,w,h,inlinePlayerRow(nodes,w,h));
+        if(area==null&&!videoDetailPage(nodes,w,h))return "当前页面未确认视频播放器";
+        return BiliPauseNotice.targetPosition(w,h,x,y,area)?"":"取消按钮位置与播放器不符";
+    }
+    static boolean videoDetailPage(List<AdMatcher.Node> nodes,int w,int h){
+        int followTop=h,shareTop=0;
+        for(AdMatcher.Node n:nodes){
+            if(!active(n)||!insideScreen(n,w,h)||n.left<w*.67||n.right-n.left>w*.25)continue;
+            if(n.clickable&&"tv.danmaku.bili:id/follow".equals(n.id)&&n.top>=h*.30&&n.bottom<=h*.82)followTop=Math.min(followTop,n.top);
+            if(n.clickable&&"tv.danmaku.bili:id/frame_share".equals(n.id)&&n.top>=h*.44&&n.bottom<=h*.77)shareTop=Math.max(shareTop,n.top);
+        }
+        if(shareTop>followTop+w*.11)return true;
+        if(followTop==h)return false;
+        // The share row may be out of view while the author and description rows remain exposed.
+        for(AdMatcher.Node n:nodes){
+            if(!"tv.danmaku.bili:id/arrow".equals(n.id)||!active(n)||!insideScreen(n,w,h)||n.left<w*.80
+                ||n.top<=followTop+w*.045||n.top>=followTop+w*.27||n.right-n.left>=w*.07
+                ||n.bottom-n.top>=w*.07||n.parent<0||n.parent>=nodes.size())continue;
+            AdMatcher.Node row=nodes.get(n.parent);
+            if(active(row)&&inside(n,row)&&row.right-row.left>w*.65&&row.bottom-row.top<w*.26)return true;
+        }
+        return false;
+    }
+    static BiliPauseNotice.Area pauseNoticeArea(List<AdMatcher.Node> nodes,int w,int h,AdMatcher.Node inlineRow){
+        AdMatcher.Node surface=null;
+        for(AdMatcher.Node n:nodes){
+            if(active(n)&&BiliPauseNotice.renderer(n.className)
+                &&BiliPauseNotice.playerSurfaceBounds(w,h,n.left,n.top,n.right,n.bottom)){
+                if(surface!=null&&Math.abs(surface.bottom-n.bottom)>w*.04)return inlineNoticeArea(w,h,inlineRow);
+                surface=n;
+            }
+        }
+        if(surface!=null&&(surface.bottom>=h*.49||inlineRow==null||Math.abs(surface.bottom-inlineRow.top)<=w*.12))
+            return BiliPauseNotice.nearPlayerBottom(w,h,surface.left,surface.right,surface.bottom);
+        if(inlineRow!=null)return inlineNoticeArea(w,h,inlineRow);
+        // A tall video can leave only the tabs and the author row visible below it.
+        int intro=-1,comments=-1,follow=-1;
+        for(AdMatcher.Node n:nodes){
+            if(!active(n)||!insideScreen(n,w,h)||n.top<h*.24)continue;
+            if(n.clickable&&"tv.danmaku.bili:id/follow".equals(n.id)&&n.left>w*.67){
+                follow=n.top;
+            } else if(n.bottom-n.top<=w*.13&&n.right-n.left<=w*.30&&n.bottom<h*.87){
+                if(n.left<w*.10&&("简介".equals(n.text)||"簡介".equals(n.text)))intro=n.top;
+                else if(n.left>=w*.10&&n.left<=w*.36&&n.text!=null
+                    &&(n.text.startsWith("评论")||n.text.startsWith("評論")))comments=n.top;
+            }
+        }
+        if(intro<0||comments<0||Math.abs(intro-comments)>w*.035||follow<=intro||follow-intro>w*.26)return null;
+        return BiliPauseNotice.nearPlayerBottom(w,h,0,w,intro);
+    }
+    private static BiliPauseNotice.Area inlineNoticeArea(int w,int h,AdMatcher.Node inlineRow){
+        return inlineRow==null?null:BiliPauseNotice.nearPlayerBottom(w,h,0,w,inlineRow.top);
+    }
     private static boolean drawnHeaderEvidence(List<AdMatcher.Node> nodes,int w,int h){
         AdMatcher.Node header=drawnHeaderPair(nodes,w,h,-1,-1);
         return header!=null&&RenderedAdPanel.hasNativeDisclosureBelow(nodes,w,h,(header.top+header.bottom)/2);
@@ -236,8 +318,23 @@ public final class BiliPanel {
         boolean verifiedDisclosure=PanelAdLabel.matchesPosition(w,h,y,labelX,labelY);
         boolean pairedHeader=verifiedDisclosure&&RenderedAdPanel.nativeDisclosureMatches(nodes,w,h,y,labelX,labelY)
             &&drawnHeaderPair(nodes,w,h,x,y)!=null;
-        boolean context=pairedHeader||!current.blocked&&(pixelLabelContext(nodes,current)||RenderedAdPanel.visibleControls(nodes,w,h,true)>0);
+        boolean context=pairedHeader||!current.blocked&&(pixelLabelContext(nodes,current)
+            ||RenderedAdPanel.visibleControls(nodes,w,h,true)>0||verifiedDisclosure&&playerBehindDrawnPanel(nodes,w,h,x,y));
         return RenderedAdPanel.targetProblem(nodes,w,h,x,y,labelX,labelY,context,verifiedDisclosure);
+    }
+
+    /** Some Bili pause ads leave the video detail tree exposed beneath the drawn sheet. */
+    private static boolean playerBehindDrawnPanel(List<AdMatcher.Node> nodes,int w,int h,int x,int y){
+        if(!videoDetailPage(nodes,w,h))return false;
+        boolean authorBelowHeader=false;
+        for(AdMatcher.Node n:nodes){
+            if(n.visible&&n.editable&&n.bottom>=y)return false;
+            if(!active(n)||!n.clickable||!insideScreen(n,w,h))continue;
+            if(x>=n.left&&x<n.right&&y>=n.top&&y<n.bottom&&n.right-n.left<=w*.25&&n.bottom-n.top<=w*.18
+                &&!currentScopedCloseControl(n))return false;
+            if("tv.danmaku.bili:id/follow".equals(n.id)&&n.top>=y+w*.015&&n.top<=y+w*.45)authorBelowHeader=true;
+        }
+        return authorBelowHeader;
     }
 
     public static boolean confirmTarget(List<AdMatcher.Node> nodes,int w,int h,Hint expected,int x,int y){

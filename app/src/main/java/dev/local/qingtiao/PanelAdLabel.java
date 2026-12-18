@@ -26,9 +26,16 @@ final class PanelAdLabel {
     };
     private static final Template LIGHT=new Template(LABEL),DARK=new Template(DARK_LABEL);
 
+    // Body of 广告 in LXGW ZhenKai Slab GB and Mengshen Handwritten, without ruby text.
+    private static final Template[] THEME_LABELS={
+        new Template("00120000002000033b66100690000b6543004bc9400900000284b5640900000368884127000000394750610000002c9a3010000000020000"),
+        new Template("02030100322110056a77301aa610092222104593100800000188b882170000002a886035000000270180520000001b897000000000011100")
+    };
+
     private static final class Template {
         final int[] samples;
         final int[] sum=new int[2],variance=new int[2];
+        Template(String hex){this(hex.chars().map(c->Character.digit(c,16)*8).toArray());}
         Template(int[] samples){
             this.samples=samples;
             for(int part=0;part<2;part++){
@@ -54,23 +61,35 @@ final class PanelAdLabel {
     static Position find(int[] pixels,int width,int height,int headerY){
         int radius=Math.max(2,Math.round(width*.004f));
         int top=headerY+Math.round(width*.58f),bottom=Math.min(height-radius,headerY+Math.round(width*.94f));
-        int maxGap=Math.round(width*.014f),backgroundX=Math.round(width*.108f);
-        int firstHeight=Math.round(width*.024f),lastHeight=Math.round(width*.031f);
-        int firstX=Math.round(width*.026f),lastX=Math.round(width*.038f);
-        int firstWidth=Math.round(width*.044f),lastWidth=Math.round(width*.052f);
         for(int edge=top;edge<bottom;edge++){
             int direction=cardEdge(pixels,width,edge,radius);
             if(direction==0||edge>top&&cardEdge(pixels,width,edge-1,radius)==direction)continue;
-            Template reference=direction<0?LIGHT:DARK;
-            for(int heightPx=firstHeight;heightPx<=lastHeight;heightPx++){
-                for(int gap=-radius;gap<=maxGap;gap++){
-                    int y=edge-gap-heightPx;
-                    for(int x=firstX;x<=lastX;x++){
-                        for(int widthPx=firstWidth;widthPx<=lastWidth;widthPx++){
-                            if(matchesLetter(pixels,width,x,y,widthPx,heightPx,backgroundX,reference,0)
-                                &&matchesLetter(pixels,width,x,y,widthPx,heightPx,backgroundX,reference,1))
-                                return new Position(x+widthPx/2,y+heightPx/2);
-                        }
+            Position position=findLabel(pixels,width,edge,direction<0?LIGHT:DARK,false);
+            if(position!=null)return position;
+            for(Template theme:THEME_LABELS){
+                position=findLabel(pixels,width,edge,theme,true);
+                if(position!=null)return position;
+            }
+        }
+        return null;
+    }
+
+    private static Position findLabel(int[] pixels,int width,int edge,Template reference,boolean themed){
+        int radius=Math.max(2,Math.round(width*.004f)),maxGap=Math.round(width*.014f);
+        int backgroundX=Math.round(width*.108f);
+        int firstX=Math.round(width*.026f),lastX=Math.round(width*.038f);
+        int firstHeight=Math.round(width*(themed?.016f:.024f)),lastHeight=Math.round(width*.031f);
+        int firstWidth=Math.round(width*(themed?.030f:.044f)),lastWidth=Math.round(width*.052f);
+        for(int heightPx=firstHeight;heightPx<=lastHeight;heightPx++){
+            int from=themed?Math.max(firstWidth,(int)Math.ceil(heightPx*1.45)):firstWidth;
+            int to=themed?Math.min(lastWidth,(int)(heightPx*2.25)):lastWidth;
+            for(int gap=-radius;gap<=maxGap;gap++){
+                int y=edge-gap-heightPx;
+                for(int x=firstX;x<=lastX;x++){
+                    for(int widthPx=from;widthPx<=to;widthPx++){
+                        if(matchesLetter(pixels,width,x,y,widthPx,heightPx,backgroundX,reference,0)
+                            &&matchesLetter(pixels,width,x,y,widthPx,heightPx,backgroundX,reference,1))
+                            return new Position(x+widthPx/2,y+heightPx/2);
                     }
                 }
             }
@@ -83,7 +102,8 @@ final class PanelAdLabel {
         for(int i=2;i<=8;i+=2){
             int x=w*i/10;
             int above=light(p[(y-radius)*w+x]), below=light(p[(y+radius)*w+x]);
-            int next=below>92?0:above-below>=28?-1:above<=32&&below-above>=22?1:0;
+            // A dark gap can transition into a slightly lighter dark card at all four columns.
+            int next=below>92?0:above-below>=28?-1:above<=32&&below-above>=16?1:0;
             if(next==0||direction!=0&&next!=direction)return 0;
             direction=next;
         }
@@ -108,7 +128,7 @@ final class PanelAdLabel {
         }
         int variance=aa*SAMPLE_COUNT-a*a,covariance=ab*SAMPLE_COUNT-a*template.sum[part];
         return a>=SAMPLE_COUNT*2&&variance>=SAMPLE_COUNT*SAMPLE_COUNT*12&&covariance>0
-            &&covariance>=.80*Math.sqrt((double)variance*template.variance[part]);
+            &&covariance>=(part==0?.80:.88)*Math.sqrt((double)variance*template.variance[part]);
     }
 
     private static int light(int rgb){

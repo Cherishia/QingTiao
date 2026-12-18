@@ -42,12 +42,16 @@ public final class MiniProgramSkipVisualTest {
         for(int row=y;row<y+height;row++)Arrays.fill(p,row*w+x,row*w+x+width,0xff414952);
     }
 
+    private static BiliVisual.Result detect(int[] pixels,int w,int h){
+        return MiniProgramSkipVisual.analyze(pixels,w,h).target;
+    }
+
     private static void checkDistinctEvidence(int[] p,int w,int h){
         for(int[] area:new int[][]{{32,82,22,26},{54,82,23,26},{80,89,18,15},
             {120,82,22,26},{143,82,22,26},{441,87,32,16},{513,81,32,29}}){
             int[] changed=p.clone();
             erase(changed,w,area[0]*w/575,area[1]*w/575,(area[2]*w+574)/575,(area[3]*w+574)/575);
-            check(!MiniProgramSkipVisual.detect(changed,w,h).found(),"missing proof at x="+area[0]);
+            check(!detect(changed,w,h).found(),"missing proof at x="+area[0]);
         }
     }
 
@@ -59,23 +63,34 @@ public final class MiniProgramSkipVisualTest {
             Graphics2D g=image.createGraphics();g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.drawImage(source,0,0,w,h,null);g.dispose();
             int[] p=image.getRGB(0,0,w,h,null,0,w);
-            BiliVisual.Result hit=MiniProgramSkipVisual.detect(p,w,h);
+            long start=System.nanoTime();
+            BiliVisual.Result hit=detect(p,w,h);
+            long analysisMs=(System.nanoTime()-start)/1_000_000;
             check(hit.found(),"captured mini-program ad at "+w+"x"+h+" "+hit.reason);
+            BiliVisual.Result cropped=detect(Arrays.copyOf(p,w*MiniProgramSkipVisual.headerRows(h)),w,h);
+            check(cropped.x==hit.x&&cropped.y==hit.y&&cropped.requiresPair,"cropped confirmation preserves the detected target");
             int touchX=WmSplashVisual.touchX(hit,false);
             check(touchX/(double)w>=.232&&touchX/(double)w<=.285&&Math.abs(hit.y/(double)h-.074)<.009,
                 "calibrated tap lies inside the left skip text");
+            check(MiniProgramSkipVisual.targetPosition(w,h,touchX,hit.y,hit.adLabelX,hit.adLabelY),"real fixture passes final geometry");
             checkDistinctEvidence(p,w,h);
-            System.out.println("Replay "+w+"x"+h+" => skip touch "+touchX+","+hit.y);
+            System.out.println("Replay "+w+"x"+h+" => skip touch "+touchX+","+hit.y+" in "+analysisMs+" ms");
         }
     }
 
     public static void main(String[] args)throws Exception{
+        AdMatcher.Node hint=new AdMatcher.Node(0,251,169,344,229,"跳过",null);
+        check(MiniProgramSkipVisual.skipHint(Arrays.asList(hint),1200,2670),"non-clickable left label advances discovery");
+        hint.text="关闭";
+        check(!MiniProgramSkipVisual.skipHint(Arrays.asList(hint),1200,2670),"close is not a skip hint");
         int w=575,h=1280;
         int[] p=fixture();
-        BiliVisual.Result hit=MiniProgramSkipVisual.detect(p,w,h);
+        BiliVisual.Result hit=detect(p,w,h);
         check(hit.found()&&hit.requiresPair&&hit.adLabelX<hit.x,"all mini-program elements with independent ad anchor "+hit.reason);
         checkDistinctEvidence(p,w,h);
-        check(!MiniProgramSkipVisual.detect(p,h,w).found(),"landscape image rejected");
+        check(!detect(p,h,w).found(),"landscape image rejected");
+        check(!detect(Arrays.copyOf(p,w*(MiniProgramSkipVisual.headerRows(h)-1)),w,h).found(),"insufficient header rows rejected");
+        replayShiftedSkip(p,w,h);
         AdMatcher.Node root=new AdMatcher.Node(-1,0,0,w,h,"","");
         AdMatcher.Node backgroundInput=new AdMatcher.Node(0,20,1100,w,1180,"","");
         backgroundInput.editable=true;
@@ -90,11 +105,58 @@ public final class MiniProgramSkipVisualTest {
         check(!MiniProgramSkipVisual.context(owner,true,nodes,w,h),"password screen rejected");root.password=false;
         backgroundInput.top=80;
         check(!MiniProgramSkipVisual.context(owner,true,nodes,w,h),"editable control in the touch area rejected");
+        backgroundInput.top=1100;
+        check(MiniProgramSkipVisual.actionContext(owner,true,nodes,w,h),"verified current text-free ad overlay can use a recent tree");
+        AdMatcher.Node sdk=new AdMatcher.Node(0,490,80,563,110,"跳过",WmSplashVisual.ID);
+        check(!MiniProgramSkipVisual.actionContext(owner,true,Arrays.asList(root,sdk),w,h),"native SDK control keeps priority");
         CanvasSkipVisual.Proof pair=new CanvasSkipVisual.Proof();
         check(!pair.confirm(owner,37908,0,w,h,hit,1000,1040),"first frame does not click");
         check(!pair.confirm(owner,37911,0,w,h,hit,1350,1390),"changed window cannot reuse the previous frame");
         check(pair.confirm(owner,37911,0,w,h,hit,1700,1740),"two fresh frames in the same window confirm the target");
+        replaySlowReview(w,h,hit);
         for(String arg:args)replay(new File(arg));
         System.out.println("PASS: "+checks+" mini-program layout, touch, and window checks");
+    }
+    private static void replayShiftedSkip(int[] pixels,int w,int h){
+        int[] moved=pixels.clone();
+        erase(moved,w,118,82,49,29);
+        MiniProgramSkipVisual.Detection waiting=MiniProgramSkipVisual.analyze(moved,w,h);
+        check(waiting.disclosure&&!waiting.target.found(),"menu and disclosure can advance a scheduled probe before the skip label renders");
+        int[] missingArrow=moved.clone();
+        erase(missingArrow,w,80,89,18,15);
+        check(!MiniProgramSkipVisual.analyze(missingArrow,w,h).disclosure,"partial ad text and ordinary menu cannot advance a probe");
+        for(int y=0;y<20;y++)System.arraycopy(pixels,(86+y)*w+121,moved,(89+y)*w+157,40);
+        BiliVisual.Result found=detect(moved,w,h);
+        check(found.found()&&found.requiresPair&&found.x>=174&&found.x<=181&&found.y>=95&&found.y<=102,
+            "a separately shifted skip label still locates the drawn word");
+        check(MiniProgramSkipVisual.targetPosition(w,h,WmSplashVisual.touchX(found,false),found.y,found.adLabelX,found.adLabelY),
+            "shifted label passes final geometry and targets its last character");
+        int[] movedArrow=moved.clone();
+        erase(movedArrow,w,80,89,18,15);
+        for(int y=89;y<104;y++)System.arraycopy(moved,y*w+80,movedArrow,y*w+83,18);
+        check(detect(movedArrow,w,h).found(),"a slightly shifted disclosure chevron still requires its own strokes");
+        erase(moved,w,153,83,48,29);
+        for(int y=0;y<20;y++)System.arraycopy(pixels,(86+y)*w+121,moved,(113+y)*w+157,40);
+        check(!detect(moved,w,h).found(),"the same skip glyphs on a different row do not qualify");
+    }
+    private static void replaySlowReview(int w,int h,BiliVisual.Result hit){
+        String owner=MiniProgramSkipVisual.WECHAT;
+        int window=6729,revision=3;
+        long checkedAt=48255,firstFrame=48275,secondFrame=48629;
+        long afterFullWalk=49791,afterWindowCheck=48690;
+        VisualReview review=new VisualReview();
+        review.requested(48255);
+        check(review.pairedRequestAt(48429,firstFrame)==48605,"first match schedules the next available frame");
+        check(!VisualReview.currentFrame(afterFullWalk-secondFrame,w,h,w,h),"reported 1162ms frame still fails freshness");
+        VisualReview.Context context=new VisualReview.Context(checkedAt,revision);
+        check(context.current(secondFrame,afterWindowCheck,revision)
+            &&VisualReview.currentFrame(afterWindowCheck-secondFrame,w,h,w,h),"same current tree and quick live window check fit the original limit");
+        check(!context.current(secondFrame,afterWindowCheck,revision+1),"window or pane change requires a fresh tree review");
+        check(!context.current(secondFrame,checkedAt+601,revision),"expired tree evidence cannot bypass a fresh review");
+        check(!context.current(checkedAt-1,afterWindowCheck,revision),"frame cannot precede the checked tree");
+        CanvasSkipVisual.Proof proof=new CanvasSkipVisual.Proof();
+        check(!proof.confirm(owner,window,0,w,h,hit,firstFrame,48429),"initial frame and recent tree alone cannot authorize a touch");
+        check(proof.confirm(owner,window,0,w,h,hit,secondFrame,afterWindowCheck),"independent second frame confirms the menu and left skip target");
+        check(!proof.confirm(owner,window+1,0,w,h,hit,48979,49005),"matching coordinates in a replaced window do not count");
     }
 }

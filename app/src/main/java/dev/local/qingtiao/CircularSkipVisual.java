@@ -51,7 +51,7 @@ public final class CircularSkipVisual {
     private static int pixel(int[] p,int w,int h,double x,double y) {
         int ix=(int)Math.round(x),iy=(int)Math.round(y);return ix<0||iy<0||ix>=w||iy>=h?-1:p[iy*w+ix]&0xffffff;
     }
-    private static double ring(int[] p,int w,int h,double cx,double cy,double radius) {
+    static double ring(int[] p,int w,int h,double cx,double cy,double radius) {
         double scale=Math.max(.8,w/592.0),sum=0;int hits=0;int[] quadrants=new int[4];
         for(int i=0;i<32;i++) {
             double nx=UNIT_X[i],ny=UNIT_Y[i],best=0;

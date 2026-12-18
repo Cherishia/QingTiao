@@ -35,7 +35,7 @@ public final class FooterSkipVisual {
     private static boolean capsule(int[] p,int w,int h,Hit word) {
         return capsuleAt(p,w,h,word.x+word.w/2,word.y+word.h/2,word.h);
     }
-    private static boolean capsuleAt(int[] p,int w,int h,int cx,int cy,int th) {
+    static boolean capsuleAt(int[] p,int w,int h,int cx,int cy,int th) {
         // Both horizontal boundaries must darken in the text-free padding of the capsule.
         int edges=0;
         for(int direction:new int[]{-1,1}){
